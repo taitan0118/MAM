@@ -55,6 +55,9 @@ const col = (v, warn, crit) => v >= crit ? 'var(--crit)' : v >= warn ? 'var(--wa
 
 let me = null, settings = null, groups = [];
 const route = { view: 'overview', id: null, tab: 'live' };
+// Đổi ngôn ngữ bắt buộc tải lại trang, mà route chỉ nằm trong bộ nhớ nên sẽ về Tổng quan.
+// Cho i18n cất lại chỗ đang đứng trước khi tải lại, enter() lấy ra dùng.
+window.MAMROUTE = () => route;
 let timer = null, ctrl = null;
 
 async function api(method, path, body) {
@@ -243,6 +246,10 @@ function setWho() {
 async function enter() {
   $('#app').hidden = false; setWho();
   try { settings = await api('GET', '/api/settings'); const g = await api('GET', '/api/groups'); groups = g.groups.map(x => x.name); } catch (e) { }
+  try { // quay lại đúng trang đang xem trước lúc đổi ngôn ngữ
+    const r = sessionStorage.getItem('mam-route');
+    if (r) { sessionStorage.removeItem('mam-route'); const o = JSON.parse(r); if (VIEWS[o.view]) Object.assign(route, o); }
+  } catch (e) { }
   renderNav(); render(); refreshBadges();
   if (!enter.played) { enter.played = 1; applyTheme(document.documentElement.dataset.theme); MissingLogo.intro({ target: '#brandLogo', word: '#site-word', theme: isDark() ? 'dark' : 'light', badge: 'server', ring: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || undefined }); }
   clearInterval(timer); timer = setInterval(tick, 4000);

@@ -3758,7 +3758,12 @@ function t(key) {
   }
   return a.length ? fmt(key, a) : key;
 }
-function setLang(l) { try { localStorage.setItem('mam-lang', l); } catch (e) { } location.reload(); }
+function setLang(l) {
+  try { localStorage.setItem('mam-lang', l); } catch (e) { }
+  // nhớ chỗ đang đứng, đừng quăng người dùng về Tổng quan sau khi tải lại
+  try { if (window.MAMROUTE) sessionStorage.setItem('mam-route', JSON.stringify(window.MAMROUTE())); } catch (e) { }
+  location.reload();
+}
 function picker(cls) {
   var s = document.createElement('select');
   s.className = cls || 'langsel'; s.setAttribute('aria-label', t('Ngôn ngữ'));
