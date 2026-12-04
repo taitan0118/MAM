@@ -82,11 +82,15 @@ func httpOpen() bool {
 	return st.Open
 }
 
-func hideConsole() {
-	if w, _, _ := k32.NewProc("GetConsoleWindow").Call(); w != 0 {
-		syscall.NewLazyDLL("user32.dll").NewProc("ShowWindow").Call(w, 0)
-	}
-}
+// hideConsole: bỏ hẳn ô cửa sổ dòng lệnh của tiến trình ui.
+// Trước đây gọi ShowWindow(GetConsoleWindow(), SW_HIDE). Trên Windows 10 thì được vì cửa sổ console
+// do chính tiến trình này sở hữu. Windows 11 mặc định dùng Windows Terminal: cửa sổ thật thuộc về
+// WindowsTerminal.exe, cái HWND mình nhận được chỉ là console giả của ConPTY nên ẩn nó chẳng tác
+// dụng gì — máy Win 11 cứ vài phút lại thấy một ô đen hiện lên giữa màn hình.
+// FreeConsole tách hẳn tiến trình khỏi console; mình là tiến trình cuối cùng bám vào thì Windows
+// đóng luôn cửa sổ đó, đúng cả conhost lẫn Windows Terminal. Kỹ thuật viên chạy tay từ cửa sổ dòng
+// lệnh của họ thì chỉ tách ra, KHÔNG ẩn cửa sổ của họ như cách cũ.
+func hideConsole() { k32.NewProc("FreeConsole").Call() }
 
 // runUI: "ui open" mở cửa sổ ngay (từ biểu tượng ngoài màn hình); "ui" chạy nền trong phiên người dùng,
 // hễ có tin chưa đọc mà cửa sổ chưa mở thì mở ra.
