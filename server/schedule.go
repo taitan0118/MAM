@@ -24,6 +24,7 @@ type Schedule struct {
 var schedTypes = map[string]bool{"lock": true, "restart": true, "shutdown": true, "wol": true, "message": true, "clean": true, "freeram": true}
 
 func (s *Server) schedLoop() {
+	defer banPanic("schedLoop")
 	for range time.NewTicker(20 * time.Second).C {
 		s.runSchedules(time.Now())
 	}

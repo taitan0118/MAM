@@ -115,6 +115,7 @@ func (s *Server) hRemoteInstall(w http.ResponseWriter, r *http.Request, me *Acco
 	sem := make(chan struct{}, 4) // tối đa 4 máy cùng lúc
 	for _, ip := range started {
 		go func(ip string) {
+			defer banPanic("remoteInstall")
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			t0 := time.Now()

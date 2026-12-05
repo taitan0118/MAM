@@ -52,6 +52,11 @@ func (s *Server) machineSummary(m *Machine) map[string]interface{} {
 	l := s.live[m.ID]
 	on := s.isOnline(m)
 	out := map[string]interface{}{"id": m.ID, "name": m.Name, "os": m.OS, "group": m.Group, "ip": m.IP, "mac": m.MAC, "online": on, "lastSeen": m.LastSeen, "registered": m.Registered, "av": avatarVer("m", m.ID)}
+	// diskBad: lý do ổ sắp hỏng, để thẻ máy ở Tổng quan đỏ KÈM LÝ DO. Nằm ngoài khối "if l != nil" vì
+	// phần cứng vẫn còn đó khi máy tắt — ổ sắp chết thì tắt máy không làm nó lành lại.
+	if hong := oSapHong(m.Hw); hong != "" {
+		out["diskBad"] = hong
+	}
 	if l != nil {
 		out["cpu"], out["ram"], out["temp"], out["uptime"], out["user"], out["ver"] = l.CPU, l.RAM, l.Temp, l.Uptime, l.User, l.Ver
 		minFree := 100.0
@@ -94,6 +99,52 @@ func (s *Server) machineByID(id string) *Machine {
 }
 
 // /api/machines/{id}  và  /api/machines/{id}/{command|group|rename}
+// ghiChu: phần khác nhau giữa hai nhánh ghi chú của một máy (remote-note, license-note).
+// quaDai phải là NGUYÊN VĂN câu tiếng Việt ("Tối đa 200 ký tự") vì i18n.js tra theo đúng chuỗi đó —
+// ghép từ số thì Console mất bản dịch.
+type ghiChu struct {
+	max    int
+	quaDai string
+	kindNK string // loại nhật ký
+	msgNK  string // câu nhật ký, nối thêm tên máy
+	dat    func(m *Machine, v string)
+}
+
+// ghiChuMay: hai nhánh ghi chú trước đây là hai bản sao gần như từng chữ của nhau — cùng kiểm quyền
+// view, cùng tìm máy, cùng canControl, mỗi chỗ một dòng s.mu.Unlock() gõ tay (quên một dòng là treo
+// cả server). Gộp về một chỗ để phần rào quyền chỉ còn MỘT bản.
+func (s *Server) ghiChuMay(w http.ResponseWriter, r *http.Request, me *Account, id string, g ghiChu) {
+	if me.Role == "view" {
+		jerr(w, 403, "Tài khoản Chỉ xem không có quyền thao tác")
+		return
+	}
+	var in struct{ Note string }
+	readJSON(r, &in)
+	in.Note = strings.TrimSpace(in.Note)
+	if len([]rune(in.Note)) > g.max {
+		jerr(w, 400, g.quaDai)
+		return
+	}
+	s.mu.Lock()
+	m := s.machineByID(id)
+	if m == nil {
+		s.mu.Unlock()
+		jerr(w, 404, "Không có máy này")
+		return
+	}
+	if !canControl(me, m) {
+		s.mu.Unlock()
+		jerr(w, 403, "Máy này ngoài phạm vi nhóm của bạn")
+		return
+	}
+	g.dat(m, in.Note)
+	name := m.Name
+	s.save()
+	s.mu.Unlock()
+	s.auditBy(me, r, g.kindNK, g.msgNK+name, name, false)
+	jok(w, map[string]bool{"ok": true})
+}
+
 func (s *Server) hMachine(w http.ResponseWriter, r *http.Request, me *Account) {
 	rest := strings.TrimPrefix(r.URL.Path, "/api/machines/")
 	parts := strings.Split(rest, "/")
@@ -191,65 +242,11 @@ func (s *Server) hMachine(w http.ResponseWriter, r *http.Request, me *Account) {
 		s.auditBy(me, r, "Máy", "Chuyển "+name+" từ "+nz(old)+" sang "+nz(in.Group), name, false)
 		jok(w, map[string]bool{"ok": true})
 	case action == "remote-note" && r.Method == "PUT":
-		if me.Role == "view" {
-			jerr(w, 403, "Tài khoản Chỉ xem không có quyền thao tác")
-			return
-		}
-		var in struct{ Note string }
-		readJSON(r, &in)
-		in.Note = strings.TrimSpace(in.Note)
-		if len([]rune(in.Note)) > 200 {
-			jerr(w, 400, "Tối đa 200 ký tự")
-			return
-		}
-		s.mu.Lock()
-		m := s.machineByID(id)
-		if m == nil {
-			s.mu.Unlock()
-			jerr(w, 404, "Không có máy này")
-			return
-		}
-		if !canControl(me, m) {
-			s.mu.Unlock()
-			jerr(w, 403, "Máy này ngoài phạm vi nhóm của bạn")
-			return
-		}
-		m.RemoteNote = in.Note
-		name := m.Name
-		s.save()
-		s.mu.Unlock()
-		s.auditBy(me, r, "Máy", "Đổi ID/địa chỉ remote desktop của "+name, name, false)
-		jok(w, map[string]bool{"ok": true})
+		s.ghiChuMay(w, r, me, id, ghiChu{200, "Tối đa 200 ký tự", "Máy", "Đổi ID/địa chỉ remote desktop của ",
+			func(m *Machine, v string) { m.RemoteNote = v }})
 	case action == "license-note" && r.Method == "PUT":
-		if me.Role == "view" {
-			jerr(w, 403, "Tài khoản Chỉ xem không có quyền thao tác")
-			return
-		}
-		var in struct{ Note string }
-		readJSON(r, &in)
-		in.Note = strings.TrimSpace(in.Note)
-		if len([]rune(in.Note)) > 2000 {
-			jerr(w, 400, "Tối đa 2000 ký tự")
-			return
-		}
-		s.mu.Lock()
-		m := s.machineByID(id)
-		if m == nil {
-			s.mu.Unlock()
-			jerr(w, 404, "Không có máy này")
-			return
-		}
-		if !canControl(me, m) {
-			s.mu.Unlock()
-			jerr(w, 403, "Máy này ngoài phạm vi nhóm của bạn")
-			return
-		}
-		m.LicenseNote = in.Note
-		name := m.Name
-		s.save()
-		s.mu.Unlock()
-		s.auditBy(me, r, "Kiểm kê", "Đổi ghi chú bản quyền phần mềm của "+name, name, false)
-		jok(w, map[string]bool{"ok": true})
+		s.ghiChuMay(w, r, me, id, ghiChu{2000, "Tối đa 2000 ký tự", "Kiểm kê", "Đổi ghi chú bản quyền phần mềm của ",
+			func(m *Machine, v string) { m.LicenseNote = v }})
 	case action == "rename" && r.Method == "PUT":
 		if me.Role == "view" {
 			jerr(w, 403, "Tài khoản Chỉ xem không có quyền thao tác")
@@ -415,7 +412,7 @@ func (s *Server) issue(me *Account, r *http.Request, ids []string, typ string, a
 	s.mu.Unlock()
 	for _, m := range wolTargets {
 		for _, mac := range wolTargetsOf(m) {
-			go sendWOL(mac, m.IP)
+			go an("sendWOL", func() { sendWOL(mac, m.IP) })
 		}
 	}
 	if len(done) > 0 {

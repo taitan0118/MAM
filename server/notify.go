@@ -14,12 +14,14 @@ import (
 func (s *Server) notify(cfg Settings, title, body string) {
 	if !cfg.TgOff && cfg.Telegram != "" && cfg.TgChat != "" {
 		go func() {
+			defer banPanic("notify Telegram")
 			c := &http.Client{Timeout: 10 * time.Second}
 			c.Post("https://api.telegram.org/bot"+cfg.Telegram+"/sendMessage?chat_id="+url.QueryEscape(cfg.TgChat)+"&text="+url.QueryEscape(title+"\n"+body), "", nil)
 		}()
 	}
 	if !cfg.WhOff && cfg.Webhook != "" {
 		go func() {
+			defer banPanic("notify webhook")
 			b, _ := json.Marshal(map[string]string{"text": title + "\n" + body})
 			c := &http.Client{Timeout: 10 * time.Second}
 			c.Post(cfg.Webhook, "application/json", bytes.NewReader(b))
@@ -27,6 +29,7 @@ func (s *Server) notify(cfg Settings, title, body string) {
 	}
 	if !cfg.SmtpOff && cfg.SmtpHost != "" && cfg.SmtpTo != "" {
 		go func() {
+			defer banPanic("notify email")
 			addr := cfg.SmtpHost + ":" + nzs(cfg.SmtpPort, "587")
 			var auth smtp.Auth
 			if cfg.SmtpUser != "" {

@@ -260,6 +260,7 @@ func (s *Server) hDiscover(w http.ResponseWriter, r *http.Request, me *Account) 
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(ip net.IP) {
+			defer banPanic("dò cổng")
 			defer wg.Done()
 			defer func() { <-sem }()
 			var open []int

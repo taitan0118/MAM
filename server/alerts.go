@@ -30,6 +30,11 @@ func (s *Server) checkMachine(m *Machine, l *Live) {
 		}
 	}
 	s.cond(m, "disk", "warn", low, dmsg)
+	// Ổ sắp chết theo S.M.A.R.T. Khác hẳn "disk" ở trên: cái kia là ổ sắp ĐẦY, cái này là ổ sắp HỎNG.
+	// Mức crit để nó đi thẳng ra Telegram/email — mất ổ là mất dữ liệu, không phải chuyện chờ tới sáng.
+	// m.Hw đã được rateDisks chấm ngay trước lượt gọi này (agent_api.go), nên ở đây chỉ việc đọc.
+	hong := oSapHong(m.Hw)
+	s.cond(m, "smart", "crit", hong != "", "Ổ cứng sắp hỏng: "+hong)
 	s.cond(m, "offline", "crit", false, "") // máy đã báo lại: đóng cảnh báo mất kết nối
 }
 
@@ -153,6 +158,7 @@ func (s *Server) donCanhBaoTrung() int {
 
 // watchdog chạy nền: mất kết nối, lệnh treo, lưu lastSeen, sao lưu hằng ngày.
 func (s *Server) watchdog() {
+	defer banPanic("watchdog")
 	tick := time.NewTicker(15 * time.Second)
 	lastSave, lastBackup, lastMirror, lastDisk := time.Now(), time.Time{}, time.Now().Add(-55*time.Minute), time.Time{}
 	for range tick.C {
@@ -201,7 +207,7 @@ func (s *Server) watchdog() {
 		}
 		if now.Sub(lastMirror) > time.Hour {
 			lastMirror = now
-			go s.runMirror()
+			go an("runMirror", func() { s.runMirror() })
 		}
 		if now.Sub(lastDisk) > 6*time.Hour {
 			lastDisk = now

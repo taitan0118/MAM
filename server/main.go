@@ -14,11 +14,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"time"
 )
 
-const Version = "1.1.124"
+const Version = "1.1.125"
 
 //go:embed web
 var webFS embed.FS
@@ -225,6 +226,22 @@ func main() {
 		log.Fatal(srv.ListenAndServeTLS(*cert, *key))
 	}
 	log.Fatal(srv.ListenAndServe())
+}
+
+// banPanic: đặt "defer banPanic(tên)" ở đầu mọi hàm/goroutine chạy nền. Panic trong goroutine mà
+// không ai recover là CHẾT CẢ TIẾN TRÌNH server — mất toàn bộ máy đang kết nối cho tới khi tác vụ
+// Windows khởi động lại (tới 1 phút). Ghi log rồi để goroutine đó chết một mình.
+// Cố ý KHÔNG bọc handler HTTP: net/http đã tự recover cho từng yêu cầu.
+func banPanic(ten string) {
+	if e := recover(); e != nil {
+		log.Printf("panic trong %s: %v\n%s", ten, e, debug.Stack())
+	}
+}
+
+// an: chạy f có bọc banPanic, cho những chỗ không sửa được thân hàm (hàm có giá trị trả về).
+func an(ten string, f func()) {
+	defer banPanic(ten)
+	f()
 }
 
 func envOr(k, d string) string {

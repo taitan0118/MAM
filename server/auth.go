@@ -262,6 +262,47 @@ func (s *Server) hSetup(w http.ResponseWriter, r *http.Request) {
 	jok(w, map[string]interface{}{"ok": true, "me": accView(a)})
 }
 
+// Bộ đếm sai mật khẩu nằm dưới khóa RIÊNG (s.failMu), không dùng s.mu. Lý do: hLogin phải nhả s.mu
+// trong lúc băm mật khẩu (PBKDF2 200.000 vòng, ~100ms) — giữ khóa ghi suốt lúc đó là treo cả server.
+// Trước đây nó đọc s.fails[key] trước khi nhả rồi dùng lại con trỏ cũ sau khi khóa lại, nên hai lần
+// sai cùng lúc có thể chỉ đếm thành một. Ba hàm dưới đây là chỗ DUY NHẤT được đụng vào s.fails.
+// Thứ tự khóa: ai đang giữ s.mu vẫn gọi được (s.mu → failMu); không bao giờ lấy s.mu khi đang giữ failMu.
+
+// dangKhoa: khóa này còn trong thời gian cấm thử không.
+func (s *Server) dangKhoa(key string) bool {
+	s.failMu.Lock()
+	defer s.failMu.Unlock()
+	f := s.fails[key]
+	return f != nil && time.Now().Before(f.until)
+}
+
+// ghiSai: đếm một lần sai, trả về số lần thử còn lại (0 = vừa bị khóa 1 phút).
+func (s *Server) ghiSai(key string) int {
+	s.failMu.Lock()
+	defer s.failMu.Unlock()
+	f := s.fails[key]
+	if f == nil {
+		f = &failRec{}
+		s.fails[key] = f
+	}
+	f.n++
+	left := 5 - f.n
+	if f.n >= 5 {
+		f.until, f.n = time.Now().Add(time.Minute), 0
+	}
+	if left < 0 {
+		left = 0
+	}
+	return left
+}
+
+// xoaSai: thử đúng rồi thì bỏ bộ đếm.
+func (s *Server) xoaSai(key string) {
+	s.failMu.Lock()
+	defer s.failMu.Unlock()
+	delete(s.fails, key)
+}
+
 func (s *Server) hLogin(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" || r.Header.Get("X-MAM") != "1" {
 		jerr(w, 400, "Yêu cầu không hợp lệ")
@@ -273,13 +314,11 @@ func (s *Server) hLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := strings.ToLower(in.User) + "|" + clientIP(r)
-	s.mu.Lock()
-	f := s.fails[key]
-	if f != nil && time.Now().Before(f.until) {
-		s.mu.Unlock()
+	if s.dangKhoa(key) {
 		jerr(w, 429, "Sai quá nhiều lần, thử lại sau 1 phút")
 		return
 	}
+	s.mu.Lock()
 	a := s.accountByUser(strings.TrimSpace(in.User))
 	var okPw bool
 	if a != nil {
@@ -291,16 +330,8 @@ func (s *Server) hLogin(w http.ResponseWriter, r *http.Request) {
 		hashPw(in.Password, "00", pbkdfIter) // giữ thời gian trả lời gần như nhau
 	}
 	if !okPw {
-		if f == nil {
-			f = &failRec{}
-			s.fails[key] = f
-		}
-		f.n++
-		if f.n >= 5 {
-			f.until = time.Now().Add(time.Minute)
-			f.n = 0
-		}
 		s.mu.Unlock()
+		s.ghiSai(key)
 		s.audit(AuditEntry{User: in.User, Name: in.User, Role: "—", IP: clientIP(r), Kind: "Đăng nhập", Msg: "Đăng nhập sai mật khẩu", Target: in.User, Sens: true})
 		jerr(w, 401, "Sai tài khoản hoặc mật khẩu")
 		return
@@ -313,22 +344,15 @@ func (s *Server) hLogin(w http.ResponseWriter, r *http.Request) {
 		}
 		st := totpCheck(a.TOTP, in.Code, time.Now(), a.TOTPLast)
 		if st == 0 {
-			if f == nil {
-				f = &failRec{}
-				s.fails[key] = f
-			}
-			if f.n++; f.n >= 5 {
-				f.until = time.Now().Add(time.Minute)
-				f.n = 0
-			}
 			s.mu.Unlock()
+			s.ghiSai(key)
 			s.audit(AuditEntry{User: in.User, Name: in.User, Role: "—", IP: clientIP(r), Kind: "Đăng nhập", Msg: "Đăng nhập sai mã xác thực hai bước", Target: in.User, Sens: true})
 			jerr(w, 401, "Mã xác thực không đúng")
 			return
 		}
 		a.TOTPLast = st
 	}
-	delete(s.fails, key)
+	s.xoaSai(key)
 	a.LastLogin = time.Now()
 	s.save()
 	cp := *a

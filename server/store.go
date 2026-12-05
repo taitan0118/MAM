@@ -274,6 +274,7 @@ type Server struct {
 	live    map[string]*Live
 	sess    map[string]*Session
 	fails   map[string]*failRec
+	failMu  sync.Mutex // riêng cho fails: hLogin phải nhả s.mu trong lúc băm mật khẩu (200k vòng, ~100ms)
 	tok     map[string]*Machine // băm token → máy
 	dirty   bool
 	saveBad bool // lần save gần nhất lỗi (ổ đầy, file bị khóa...): đã ghi log + mở cảnh báo máy chủ

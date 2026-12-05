@@ -294,10 +294,13 @@ VIEWS.overview = async v => {
     const hot = m.temp != null && m.temp >= lim.t, rat = hot && m.temp >= lim.t + 5;
     const low = m.diskFree != null && m.diskFree <= lim.d, cpu = m.cpu != null && m.cpu >= 90;
     const vi = [];
+    // Ổ sắp hỏng để ĐẦU dòng lý do: nó nặng hơn hẳn mấy cái kia. Ổ đầy thì dọn được, CPU cao thì
+    // tắt tiến trình được, còn ổ sắp chết là phải thay — không nói ra thì máy nằm im tới lúc mất dữ liệu.
+    if (m.diskBad) vi.push(t('ổ cứng sắp hỏng') + ': ' + m.diskBad);
     if (low) vi.push(t('ổ đĩa chỉ còn trống {0}%', num(m.diskFree)));
     if (hot) vi.push(t('nhiệt {0}°C, ngưỡng {1}°C', num(m.temp), lim.t));
     if (cpu) vi.push(t('CPU {0}%', num(m.cpu)));
-    return { lvl: rat || low ? 'crit' : hot || cpu ? 'warn' : 'ok', vi: vi.join(' · ') };
+    return { lvl: m.diskBad || rat || low ? 'crit' : hot || cpu ? 'warn' : 'ok', vi: vi.join(' · ') };
   };
   const items = ml.map(m => ({ m, ...level(m) })).sort((a, b) => ({ crit: 0, warn: 1, ok: 2, off: 3 }[a.lvl] - { crit: 0, warn: 1, ok: 2, off: 3 }[b.lvl]));
   const n = k => items.filter(x => x.lvl === k).length;
@@ -2199,7 +2202,9 @@ const upAvgOff = st => st.lasts.length ? upAvg(st.lasts) : (st.used.length ? t('
 // thanh 24 giờ nhỏ (dùng trong bảng)
 function upStrip(ss) {
   let o = '<rect x="0" y="7" width="1440" height="2" fill="var(--border)"/>' + [360, 720, 1080].map(x => `<rect x="${x}" y="0" width="3" height="16" fill="var(--border)"/>`).join('');
-  ss.forEach(s => o += `<rect class="up-ses${s[2] ? ' live' : ''}" x="${s[0]}" y="2" width="${Math.max(6, s[1] - s[0])}" height="12" rx="4"><title>${upClock(s[0])} – ${s[2] ? t('đang bật') : upClock(s[1])}</title></rect>`);
+  // hesc cho mọi chữ nhúng vào SVG: hôm nay nhãn chỉ là ngày giờ và chuỗi i18n của dự án, nhưng ba
+  // hàm này vẽ bằng innerHTML nên ngày nào có ai truyền tên máy/tên nhóm vào là thành lỗ XSS ngay.
+  ss.forEach(s => o += `<rect class="up-ses${s[2] ? ' live' : ''}" x="${s[0]}" y="2" width="${Math.max(6, s[1] - s[0])}" height="12" rx="4"><title>${hesc(upClock(s[0]))} – ${hesc(s[2] ? t('đang bật') : upClock(s[1]))}</title></rect>`);
   return el('div', { class: 'up-strip', html: `<svg viewBox="0 0 1440 16" preserveAspectRatio="none">${o}</svg>` });
 }
 // trục 24 giờ lớn của một ngày
@@ -2210,8 +2215,8 @@ function upTimeline(ss, to) {
   let o = `<rect x="${L}" y="${Y}" width="${W - 2 * L}" height="${H}" rx="6" fill="var(--surface-2)"/>`;
   for (let h = 0; h <= 24; h += 2) o += `<line class="up-grid" x1="${x(h * 60)}" x2="${x(h * 60)}" y1="${Y - 8}" y2="${D + 8}"/><text x="${x(h * 60)}" y="${D + 24}" text-anchor="middle">${h}h</text>`;
   ss.forEach(s => {
-    o += `<rect class="up-ses${s[2] ? ' live' : ''}" x="${x(s[0])}" y="${Y}" width="${Math.max(3, x(s[1]) - x(s[0]))}" height="${H}" rx="6"><title>${upClock(s[0])} – ${s[2] ? t('đang bật') : upClock(s[1])} (${upDur(s[1] - s[0])})</title></rect>`;
-    if (x(s[1]) - x(s[0]) > 80) o += `<text class="up-in" x="${(x(s[0]) + x(s[1])) / 2}" y="${Y + H / 2 + 5}" text-anchor="middle">${upDur(s[1] - s[0])}</text>`;
+    o += `<rect class="up-ses${s[2] ? ' live' : ''}" x="${x(s[0])}" y="${Y}" width="${Math.max(3, x(s[1]) - x(s[0]))}" height="${H}" rx="6"><title>${hesc(upClock(s[0]))} – ${hesc(s[2] ? t('đang bật') : upClock(s[1]))} (${hesc(upDur(s[1] - s[0]))})</title></rect>`;
+    if (x(s[1]) - x(s[0]) > 80) o += `<text class="up-in" x="${(x(s[0]) + x(s[1])) / 2}" y="${Y + H / 2 + 5}" text-anchor="middle">${hesc(upDur(s[1] - s[0]))}</text>`;
   });
   return el('div', { class: 'up-chart', html: `<svg viewBox="0 0 ${W} ${HV}">${o}</svg>` });
 }
@@ -2223,13 +2228,13 @@ function upBars(items, n) {
   const step = n ? Math.max(1, (q <= 1 ? 1 : q <= 2 ? 2 : q <= 5 ? 5 : 10) * p10) : max > 6000 ? 3000 : max > 2400 ? 1200 : max > 900 ? 240 : 120, top = Math.ceil(max / step) * step;
   const y = v => H - B - v / top * (H - B - T), bw = (W - L) / items.length;
   let o = '';
-  for (let v = 0; v <= top; v += step) o += `<line class="up-grid" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${n ? v : t('{0}g', v / 60)}</text>`;
+  for (let v = 0; v <= top; v += step) o += `<line class="up-grid" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${hesc(n ? v : t('{0}g', v / 60))}</text>`;
   items.forEach((it, i) => {
     const cx = L + bw * i + bw / 2, w = Math.min(46, bw * .62), hg = Math.max(it.v ? 2 : 0, H - B - y(it.v));
-    o += `<rect class="up-b${it.dim ? ' dim' : ''}" x="${cx - w / 2}" y="${H - B - hg}" width="${w}" height="${hg}" rx="4"><title>${it.lb} ${it.sub || ''}: ${n ? t('{0} lỗi', it.v) : upDur(it.v)}</title></rect>`;
-    if (it.v && bw > 26) o += `<text class="up-val" x="${cx}" y="${H - B - hg - 6}" text-anchor="middle">${n ? it.v : upH(it.v)}</text>`;
-    o += `<text class="up-lb" x="${cx}" y="${H - B + 16}" text-anchor="middle">${it.lb}</text>`;
-    if (it.sub) o += `<text x="${cx}" y="${H - B + 31}" text-anchor="middle">${it.sub}</text>`;
+    o += `<rect class="up-b${it.dim ? ' dim' : ''}" x="${cx - w / 2}" y="${H - B - hg}" width="${w}" height="${hg}" rx="4"><title>${hesc(it.lb)} ${hesc(it.sub || '')}: ${hesc(n ? t('{0} lỗi', it.v) : upDur(it.v))}</title></rect>`;
+    if (it.v && bw > 26) o += `<text class="up-val" x="${cx}" y="${H - B - hg - 6}" text-anchor="middle">${hesc(n ? it.v : upH(it.v))}</text>`;
+    o += `<text class="up-lb" x="${cx}" y="${H - B + 16}" text-anchor="middle">${hesc(it.lb)}</text>`;
+    if (it.sub) o += `<text x="${cx}" y="${H - B + 31}" text-anchor="middle">${hesc(it.sub)}</text>`;
   });
   return el('div', { class: 'up-chart', html: `<svg viewBox="0 0 ${W} ${H}">${o}</svg>` });
 }

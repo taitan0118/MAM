@@ -1198,6 +1198,8 @@ var EN = {
 "Dùng chung cho mọi camera chưa khai tài khoản riêng. Camera Hikvision mặc định là admin kèm mật khẩu đặt lúc lắp.": "Used for every camera that has no account of its own. Hikvision cameras use admin plus the password set during installation.",
 "Thông tin thiết bị": "Device details",
 "{0} lần rớt · tổng {1}": "{0} drops · {1} total",
+"ổ cứng sắp hỏng": "hard drive about to fail",
+"Windows kiểm tra bộ nhớ và phát hiện lỗi phần cứng": "Windows Memory Diagnostic detected hardware errors",
 "Phát hiện virus": "Virus detected",
 "Thiếu bản vá Windows": "Missing Windows patches",
 "Phần mềm": "Software",
@@ -2655,6 +2657,8 @@ var ZH = {
 "Dùng chung cho mọi camera chưa khai tài khoản riêng. Camera Hikvision mặc định là admin kèm mật khẩu đặt lúc lắp.": "用于所有未单独填写账号的摄像机。海康威视摄像机默认用户名 admin，密码为安装时设置的密码。",
 "Thông tin thiết bị": "设备信息",
 "{0} lần rớt · tổng {1}": "掉线 {0} 次 · 共 {1}",
+"ổ cứng sắp hỏng": "硬盘即将损坏",
+"Windows kiểm tra bộ nhớ và phát hiện lỗi phần cứng": "Windows 内存诊断检测到硬件错误",
 "Phát hiện virus": "发现病毒",
 "Thiếu bản vá Windows": "缺少 Windows 补丁",
 "Phần mềm": "软件",
@@ -2884,6 +2888,51 @@ var ZH = {
 "Đã dọn %d file chat không còn tin nhắn nào dùng": "已清理 %d 个无消息引用的聊天文件",
 };
 var PAT = [
+[
+"^Ổ cứng sắp hỏng: (.+) \\((.+)\\)$",
+"Hard drive about to fail: $1 ($2)",
+"硬盘即将损坏：$1（$2）"
+],
+[
+"^Ổ cứng sắp hỏng: (.+)$",
+"Hard drive about to fail: $1",
+"硬盘即将损坏：$1"
+],
+[
+"^RAM đổi: (.+) trên máy (.+)$",
+"RAM changed: $1 on $2",
+"内存已更改：$1（设备 $2）"
+],
+[
+"^RAM đổi: (.+)$",
+"RAM changed: $1",
+"内存已更改：$1"
+],
+[
+"^dung lượng ([\\d.]+) GB còn ([\\d.]+) GB$",
+"capacity $1 GB down to $2 GB",
+"容量从 $1 GB 降至 $2 GB"
+],
+[
+"^dung lượng ([\\d.]+) GB lên ([\\d.]+) GB$",
+"capacity $1 GB up to $2 GB",
+"容量从 $1 GB 升至 $2 GB"
+],
+[
+"^số thanh (\\d+) còn (\\d+)$",
+"memory sticks $1 down to $2",
+"内存条从 $1 根降至 $2 根"
+],
+[
+"^số thanh (\\d+) lên (\\d+)$",
+"memory sticks $1 up to $2",
+"内存条从 $1 根升至 $2 根"
+],
+[
+"^Windows ghi nhận lỗi phần cứng bộ nhớ \\(WHEA (\\d+)\\): (.+)$",
+"Windows logged a memory hardware error (WHEA $1): $2",
+"Windows 记录到内存硬件错误（WHEA $1）：$2"
+],
 [
 "^Không xem được video: camera đang phát (.+?), trình duyệt chỉ xem được H.264 — vào web camera đổi luồng phụ sang H.264$",
 "Could not play video: the camera is sending $1 — the browser can only show H.264. Open the camera web page and switch the sub-stream to H.264",

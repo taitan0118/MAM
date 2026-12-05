@@ -162,25 +162,17 @@ func (s *Server) hScreenStart(w http.ResponseWriter, r *http.Request, me *Accoun
 	pre := false
 	if s.st.RemoteHash != "" { // có đặt mật khẩu: bắt buộc nhập đúng, khóa 1 phút sau 5 lần sai
 		key := "remote|" + me.User + "|" + clientIP(r)
-		f := s.fails[key]
-		if f != nil && time.Now().Before(f.until) {
+		if s.dangKhoa(key) {
 			jerr(w, 429, "Sai quá nhiều lần, thử lại sau 1 phút")
 			return
 		}
 		if subtle.ConstantTimeCompare([]byte(hashPw(in.Password, s.st.RemoteSalt, pbkdfIter)), []byte(s.st.RemoteHash)) != 1 {
-			if f == nil {
-				f = &failRec{}
-				s.fails[key] = f
-			}
-			f.n++
-			if f.n >= 5 {
-				f.until, f.n = time.Now().Add(time.Minute), 0
-			}
+			s.ghiSai(key)
 			s.audit(AuditEntry{User: me.User, Name: me.Name, Role: me.Role, IP: clientIP(r), Kind: "Xem màn hình", Msg: "Nhập sai mật khẩu điều khiển từ xa máy " + m.Name, Target: m.Name, Sens: true})
 			jerr(w, 403, "Sai mật khẩu điều khiển từ xa")
 			return
 		}
-		delete(s.fails, key)
+		s.xoaSai(key)
 		pre = true
 	}
 	if !s.isOnline(m) {

@@ -393,6 +393,7 @@ func (s *Server) hDeviceScan(w http.ResponseWriter, r *http.Request, me *Account
 
 // runScan quét lần lượt từng dải, cập nhật tiến độ để Console hỏi lại.
 func (s *Server) runScan(j *scanJob, nets []*net.IPNet) {
+	defer banPanic("runScan")
 	ctx, cancel := context.WithTimeout(context.Background(), scanBudget)
 	defer cancel()
 	defer func() {
@@ -430,6 +431,7 @@ func (s *Server) runScan(j *scanJob, nets []*net.IPNet) {
 		j.Now = n.String()
 		s.scanMu.Unlock()
 		go func(n *net.IPNet) {
+			defer banPanic("quét một dải")
 			defer wg.Done()
 			defer func() { <-netSem }()
 			hits, scanned := scanSubnet(ctx, n, taken, sem)
@@ -470,6 +472,7 @@ func scanSubnet(ctx context.Context, n *net.IPNet, taken map[string]string, sem 
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(ip net.IP) {
+			defer banPanic("dò một địa chỉ")
 			defer wg.Done()
 			defer func() { <-sem }()
 			// Dò đủ mọi cổng cho từng địa chỉ. Đã thử cách nhanh hơn là gõ vài cổng hay gặp trước, im

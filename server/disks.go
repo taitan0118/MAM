@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // Chấm sức khỏe ổ cứng từ chỉ số S.M.A.R.T agent gửi lên.
@@ -84,6 +85,42 @@ func rateDisks(hw map[string]interface{}) {
 			rateDisk(d)
 		}
 	}
+}
+
+// oSapHong: kể tên những ổ đã bị rateDisks chấm "Sắp hỏng", kèm lý do thật ("2 lỗi không sửa được").
+// Trả "" khi không ổ nào sắp hỏng.
+//
+// Vì sao có hàm này: trước 1.1.125, MAM chấm ổ "Sắp hỏng" rồi VỨT ĐẤY — kết quả chỉ vẽ ra cái viên đỏ
+// ở tab Ổ cứng của đúng máy đó, không sinh cảnh báo, không lên Tổng quan. Máy VN10450 có ổ 2 lỗi không
+// sửa được mà thẻ máy vẫn xanh "Ổn". Giờ đây là định nghĩa DUY NHẤT của "máy có ổ sắp chết": dùng cho
+// cả cảnh báo (checkMachine) lẫn thẻ máy (machineSummary). Cần chỗ thứ ba thì gọi hàm này, đừng chấm lại.
+//
+// Cố ý CHỈ lấy "Sắp hỏng", không lấy "Cần chú ý": "Cần chú ý" là ổ đã thay khối hỏng hoặc SSD mòn —
+// chuyện bình thường của ổ dùng lâu, báo cả loại đó thì ngày nào cũng có dòng mới và đại ca sẽ bỏ qua hết.
+func oSapHong(hw map[string]interface{}) string {
+	if hw == nil {
+		return ""
+	}
+	ds, _ := hw["disks"].([]interface{})
+	var out []string
+	for _, x := range ds {
+		d, _ := x.(map[string]interface{})
+		if d == nil {
+			continue
+		}
+		if h, _ := d["health"].(string); h != "Sắp hỏng" {
+			continue
+		}
+		ten, _ := d["model"].(string)
+		if strings.TrimSpace(ten) == "" {
+			ten = "Ổ cứng"
+		}
+		if note, _ := d["note"].(string); note != "" {
+			ten += " (" + note + ")"
+		}
+		out = append(out, ten)
+	}
+	return join(out)
 }
 
 // rateDiskList chấm sức khỏe cho kết quả lệnh "Kiểm tra S.M.A.R.T ngay" (một mảng ổ dạng JSON),

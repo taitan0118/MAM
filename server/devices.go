@@ -341,6 +341,7 @@ func arpMAC(ctx context.Context, ip string) string {
 
 // devLoop kiểm toàn bộ thiết bị mạng mỗi phút. Chạy ngay lượt đầu để Console có trạng thái sớm.
 func (s *Server) devLoop() {
+	defer banPanic("devLoop")
 	for {
 		s.checkDevices(context.Background(), nil)
 		time.Sleep(devEvery)
@@ -350,6 +351,7 @@ func (s *Server) devLoop() {
 // checkDevices kiểm các thiết bị (ids rỗng = tất cả). Chụp danh sách dưới khóa, gọi mạng ngoài khóa,
 // rồi ghi kết quả lại theo ID: không giữ s.mu trong lúc chờ mạng.
 func (s *Server) checkDevices(ctx context.Context, ids map[string]bool) {
+	defer banPanic("checkDevices")
 	s.mu.RLock()
 	var list []NetDev
 	cu, cp := s.st.Settings.CamUser, s.st.Settings.CamPass
@@ -375,6 +377,7 @@ func (s *Server) checkDevices(ctx context.Context, ids map[string]bool) {
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(i int, d NetDev) {
+			defer banPanic("checkDev mỗi thiết bị")
 			defer wg.Done()
 			defer func() { <-sem }()
 			// chỉ ép đo hình khi đại ca bấm "Kiểm lại" đúng một thiết bị; kiểm hàng loạt mà ép đo

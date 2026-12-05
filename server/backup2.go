@@ -254,6 +254,7 @@ func (s *Server) runMirror() error {
 // ---------- ổ cứng của máy chủ ----------
 
 func (s *Server) checkServerDisk() {
+	defer banPanic("checkServerDisk")
 	s.mu.RLock()
 	dir, dest, warnPc := s.dir, s.st.Settings.BackupDir, s.st.Settings.DiskFreePc
 	s.mu.RUnlock()
@@ -297,7 +298,7 @@ func serverSmart() []srvDisk {
 	c := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps)
 	hideWindow(c)
 	done := make(chan []byte, 1)
-	go func() { b, _ := c.Output(); done <- b }()
+	go an("đọc output lệnh", func() { b, _ := c.Output(); done <- b })
 	select {
 	case b := <-done:
 		var l []srvDisk
@@ -356,7 +357,7 @@ func (s *Server) hMirror(w http.ResponseWriter, r *http.Request, me *Account) {
 				jerr(w, 500, err.Error())
 				return
 			}
-			go s.checkServerDisk()
+			go an("checkServerDisk", s.checkServerDisk)
 		}
 	}
 	s.mu.RLock()

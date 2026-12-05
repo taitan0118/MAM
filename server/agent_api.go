@@ -124,7 +124,20 @@ func (s *Server) hReport(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Hw != nil {
 		rateDisks(in.Hw)
+		// So RAM TRƯỚC khi đè m.Hw — đè rồi là mất bản cũ, không còn gì để so. Ai rút bớt một thanh
+		// RAM thì phải có người biết, nên vừa mở cảnh báo vừa ghi nhật ký (nhật ký còn mãi).
+		if doi := ramKhac(m.Hw, in.Hw); doi != "" {
+			msg := "RAM đổi: " + doi
+			s.boGiu(m.ID, "ram-doi") // lần đổi mới là chuyện mới, dù lần trước đã đóng tay
+			s.cond(m, "ram-doi", "crit", true, msg)
+			s.audit(AuditEntry{User: "system", Name: "Hệ thống", Role: "sys", IP: clientIP(r), Kind: "Máy", Msg: msg + " trên máy " + m.Name, Target: m.Name, Sens: true})
+		}
 		m.Hw = in.Hw
+	}
+	// Lỗi bộ nhớ Windows vừa ghi. Đọc từ chính đợt sự kiện của lượt báo cáo này nên không phải mở lại
+	// file events/<id>.jsonl — rẻ, và không đụng evMu trong lúc đang giữ s.mu.
+	if loi := ramLoi(in.Events); loi != "" {
+		s.cond(m, "ram-loi", "crit", true, loi)
 	}
 	m.LastSeen = now
 	persist := false
@@ -224,7 +237,7 @@ func (s *Server) hUninstall(w http.ResponseWriter, r *http.Request) {
 // Sai 5 lần khóa 1 phút theo IP, chung bộ đếm cho cả hai việc. Gọi khi đang giữ s.mu.
 func (s *Server) uninstCodeOK(w http.ResponseWriter, r *http.Request, m *Machine, code string) bool {
 	key := "unins|" + clientIP(r)
-	if f := s.fails[key]; f != nil && time.Now().Before(f.until) {
+	if s.dangKhoa(key) {
 		jerr(w, 429, "Sai quá nhiều lần, thử lại sau 1 phút")
 		return false
 	}
@@ -233,16 +246,7 @@ func (s *Server) uninstCodeOK(w http.ResponseWriter, r *http.Request, m *Machine
 		return false
 	}
 	if hashPw(code, s.st.UninstSalt, pbkdfIter) != s.st.UninstHash {
-		f := s.fails[key]
-		if f == nil {
-			f = &failRec{}
-			s.fails[key] = f
-		}
-		f.n++
-		left := 5 - f.n
-		if f.n >= 5 {
-			f.until, f.n = time.Now().Add(time.Minute), 0
-		}
+		left := s.ghiSai(key)
 		s.audit(AuditEntry{User: "system", Name: "Hệ thống", Role: "sys", IP: clientIP(r), Kind: "Máy", Msg: "Nhập sai mật khẩu gỡ trên " + m.Name, Target: m.Name, Sens: true})
 		if left <= 0 {
 			jerr(w, 403, "Mật khẩu gỡ không đúng. Đã khóa 1 phút")
@@ -251,7 +255,7 @@ func (s *Server) uninstCodeOK(w http.ResponseWriter, r *http.Request, m *Machine
 		}
 		return false
 	}
-	delete(s.fails, key)
+	s.xoaSai(key)
 	return true
 }
 
