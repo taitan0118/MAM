@@ -11,6 +11,11 @@ import (
 // Ổ không đọc được S.M.A.R.T (máy ảo, USB, RAID) thì giữ nguyên trạng thái Windows chứ không đoán.
 
 const diskLifeWarn = 40 // SSD còn dưới ngần này phần trăm tuổi thọ là cần chú ý
+const diskLifeDie = 10  // còn dưới ngần này thì SSD sắp hết mực thật, phải báo đỏ chứ không nhắc suông
+
+// crcWarn: dưới ngần này lỗi đường truyền thì im. Máy nào cũng nhặt được vài lỗi CRC trong đời (cắm
+// lại dây, mất điện giữa chừng); lỗi cáp THẬT thì đếm hàng trăm tới hàng trăm nghìn.
+const crcWarn = 100
 
 // Ổ hỏng nặng nhất cũng chỉ vài nghìn khối hỏng. Số tới hàng triệu là agent đọc lố bảng S.M.A.R.T
 // của ổ đó (gặp thật: một ổ Seagate trả 4278255616 = 0xFF010000), bỏ qua chứ đừng báo hỏng oan.
@@ -31,27 +36,48 @@ func num(m map[string]interface{}, k string) (float64, bool) {
 // rateDisk đặt lại health/note/wear của một ổ; trả về false nếu ổ không có S.M.A.R.T.
 func rateDisk(d map[string]interface{}) bool {
 	if ok, _ := d["smart"].(bool); !ok {
+		phanTramTuWear(d)
 		return false
 	}
 	var bad, warn []string
 	if f, _ := d["predictFail"].(bool); f {
 		bad = append(bad, "Windows báo ổ sắp hỏng")
 	}
+	// Khối hỏng THẬT trên mặt đĩa: 197 (chờ thay) và 198 (hỏng ngoại tuyến). Dữ liệu nằm ở đó là mất.
 	for _, c := range []struct{ key, msg string }{
 		{"pending", "%.0f khối chờ thay"},
 		{"offline", "%.0f khối hỏng ngoại tuyến"},
-		{"uncorrect", "%.0f lỗi không sửa được"},
 	} {
 		if v, ok := num(d, c.key); ok && v > 0 && v < diskCountMax {
 			bad = append(bad, fmt.Sprintf(c.msg, v))
 		}
 	}
+	// 187 KHÔNG cùng hạng với 197/198, dù tên nghe nặng hơn: nó đếm cả lỗi do ĐƯỜNG TRUYỀN. Máy VN10450
+	// có 2 lỗi 187 kèm 103.154 lỗi CRC — Hard Disk Sentinel chấm ổ đó 100% khỏe và bảo thay dây, còn MAM
+	// (bản ≤ 1.1.125) gọi là "Sắp hỏng". Nên: có khối hỏng thật thì 187 ghi thêm cho đủ lý do; đứng một
+	// mình thì chỉ "Cần chú ý", để đại ca đi xem chứ đừng bắt thay ổ.
+	if v, ok := num(d, "uncorrect"); ok && v > 0 && v < diskCountMax {
+		s := fmt.Sprintf("%.0f lỗi không sửa được", v)
+		if len(bad) > 0 {
+			bad = append(bad, s)
+		} else {
+			warn = append(warn, s)
+		}
+	}
 	if v, ok := num(d, "realloc"); ok && v > 0 && v < diskCountMax {
 		warn = append(warn, fmt.Sprintf("%.0f khối hỏng đã thay", v))
 	}
+	// Lỗi đường truyền: sửa được bằng sợi dây SATA, nên nói thẳng ra phải làm gì.
+	if v, ok := num(d, "crcErr"); ok && v >= crcWarn && v < diskCountMax {
+		warn = append(warn, fmt.Sprintf("%.0f lỗi đường truyền, nên thay dây SATA", v))
+	}
 	if v, ok := num(d, "lifeLeft"); ok {
 		d["wear"] = 100 - v // Windows để mòn 0%, lấy theo tuổi thọ còn lại của chính ổ
-		if v <= diskLifeWarn {
+		switch {
+		case v <= diskLifeDie:
+			// SSD hết mực là chết hẳn, không cứu được như ổ đĩa quay. Phải đỏ chứ không nhắc suông.
+			bad = append(bad, fmt.Sprintf("tuổi thọ SSD chỉ còn %.0f%%", v))
+		case v <= diskLifeWarn:
 			warn = append(warn, fmt.Sprintf("tuổi thọ còn %.0f%%", v))
 		}
 	}
@@ -64,6 +90,63 @@ func rateDisk(d map[string]interface{}) bool {
 		d["health"], d["note"] = "Tốt", ""
 	}
 	return true
+}
+
+// phanTramTuWear: ổ KHÔNG đọc được S.M.A.R.T thô thì vẫn hiện được % sức khỏe, miễn là SSD/NVMe.
+//
+// Bảng S.M.A.R.T mà agent đọc (MSStorageDriver_FailurePredictData) chỉ chạy với ổ SATA/ATA; ổ NVMe
+// không trả gì nên trước đây chỉ hiện trơ chữ "Healthy" của Windows, không có con số nào — trong khi
+// Get-StorageReliabilityCounter vẫn cho `wear` (NVMe bắt buộc có PercentageUsed). Có số mà không hiện
+// là phí.
+//
+// CHỈ làm cho SSD/NVMe. HDD luôn trả wear = 0 vì không có khái niệm mòn: áp vào là mọi HDD không đọc
+// được S.M.A.R.T đều hiện "100%", trấn an sai về đúng loại ổ hay chết nhất. Thà để trống.
+func phanTramTuWear(d map[string]interface{}) {
+	if _, co := d["healthPct"]; co {
+		return // agent đã gửi số thật rồi thì đừng đè
+	}
+	w, ok := num(d, "wear")
+	if v := sucKhoeTuWear(fmt.Sprint(d["type"]), w, ok); v >= 0 {
+		d["healthPct"] = v
+	}
+}
+
+// sucKhoeTuWear: % sức khỏe suy từ độ mòn; trả -1 khi không suy được. Dùng chung cho ổ của máy nhân
+// viên (phanTramTuWear) và ổ của máy chủ (backup2.go) — một luật, đừng chấm lại ở chỗ thứ ba.
+func sucKhoeTuWear(loai string, wear float64, coWear bool) float64 {
+	u := strings.ToUpper(loai)
+	if !coWear || wear < 0 || wear > 100 || (!strings.Contains(u, "SSD") && !strings.Contains(u, "NVME")) {
+		return -1
+	}
+	return 100 - wear
+}
+
+// oLoiCap: ổ nào đang có nhiều lỗi đường truyền (S.M.A.R.T 199). Trả "" khi không ổ nào bị.
+//
+// Tách riêng khỏi oSapHong vì đây là chuyện KHÁC HẲN: ổ vẫn tốt, cái hỏng là sợi dây. Gộp vào cảnh báo
+// "ổ sắp hỏng" thì đại ca đi mua ổ mới trong khi chỉ cần đổi sợi cáp 20 nghìn — mà vẫn chưa hết lỗi.
+func oLoiCap(hw map[string]interface{}) string {
+	if hw == nil {
+		return ""
+	}
+	ds, _ := hw["disks"].([]interface{})
+	var out []string
+	for _, x := range ds {
+		d, _ := x.(map[string]interface{})
+		if d == nil {
+			continue
+		}
+		v, ok := num(d, "crcErr")
+		if !ok || v < crcWarn || v >= diskCountMax {
+			continue
+		}
+		ten, _ := d["model"].(string)
+		if strings.TrimSpace(ten) == "" {
+			ten = "Ổ cứng"
+		}
+		out = append(out, fmt.Sprintf("%s (%.0f lần)", ten, v))
+	}
+	return join(out)
 }
 
 func join(xs []string) string {

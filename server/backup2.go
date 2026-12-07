@@ -42,12 +42,18 @@ var bk2 struct {
 }
 
 type srvDisk struct {
-	Name    string  `json:"name"`
-	Health  string  `json:"health"`
-	Wear    float64 `json:"wear"`
-	ReadErr float64 `json:"readErr"`
-	FreeGB  float64 `json:"freeGB"`
-	TotalGB float64 `json:"totalGB"`
+	Name string `json:"name"`
+	Type string `json:"type"`
+	// HealthPct là con trỏ vì "chưa đo được" khác hẳn "0%": ổ không suy được thì phải vắng mặt,
+	// để Console hiện trơ nhãn chứ đừng hiện "0%" làm đại ca tưởng ổ chết tới nơi.
+	HealthPct *float64 `json:"healthPct,omitempty"`
+	Health    string   `json:"health"`
+	// Wear cũng là con trỏ: PowerShell trả [double]$null = 0, nên nếu để float64 thì "không đọc được
+	// bộ đếm" (hay gặp: thiếu quyền Administrator) biến thành "mòn 0%" — rồi suy ra "sức khỏe 100%".
+	Wear    *float64 `json:"wear"`
+	ReadErr float64  `json:"readErr"`
+	FreeGB  float64  `json:"freeGB"`
+	TotalGB float64  `json:"totalGB"`
 }
 
 // mirrorBackup: một lần sao lưu; trả lỗi bằng câu người đọc hiểu được.
@@ -276,8 +282,12 @@ func (s *Server) checkServerDisk() {
 	}
 	for _, d := range serverSmart() {
 		out = append(out, d)
-		if (d.Health != "" && !strings.EqualFold(d.Health, "Healthy")) || d.Wear >= 90 || d.ReadErr > 0 {
-			bad = fmt.Sprintf("Ổ %s của máy chủ có dấu hiệu hỏng (tình trạng %s, mòn %.0f%%, lỗi đọc %.0f). Hãy sao lưu và thay ổ sớm", d.Name, d.Health, d.Wear, d.ReadErr)
+		mon := 0.0 // không đọc được bộ đếm thì coi như chưa mòn, đừng báo hỏng oan
+		if d.Wear != nil {
+			mon = *d.Wear
+		}
+		if (d.Health != "" && !strings.EqualFold(d.Health, "Healthy")) || mon >= 90 || d.ReadErr > 0 {
+			bad = fmt.Sprintf("Ổ %s của máy chủ có dấu hiệu hỏng (tình trạng %s, mòn %.0f%%, lỗi đọc %.0f). Hãy sao lưu và thay ổ sớm", d.Name, d.Health, mon, d.ReadErr)
 		}
 	}
 	bk2.Lock()
@@ -294,7 +304,9 @@ func serverSmart() []srvDisk {
 	if runtime.GOOS != "windows" {
 		return nil
 	}
-	ps := `$r=@(); foreach($d in Get-PhysicalDisk){ $c=$null; try{ $c = $d | Get-StorageReliabilityCounter -ErrorAction Stop }catch{}; $r += [pscustomobject]@{ name=[string]$d.FriendlyName; health=[string]$d.HealthStatus; wear=[double]$c.Wear; readErr=[double]$c.ReadErrorsUncorrected } }; ConvertTo-Json -Compress -InputObject @($r)`
+	// wear để $null khi không đọc được bộ đếm (hay gặp khi thiếu quyền): [double]$null ra 0, mà 0 ở đây
+	// nghĩa là "ổ còn mới tinh" — ngược hẳn sự thật. type để suy % sức khỏe cho SSD/NVMe.
+	ps := `$r=@(); foreach($d in Get-PhysicalDisk){ $c=$null; try{ $c = $d | Get-StorageReliabilityCounter -ErrorAction Stop }catch{}; $r += [pscustomobject]@{ name=[string]$d.FriendlyName; type=[string]$d.MediaType; health=[string]$d.HealthStatus; wear=$(if($c){[double]$c.Wear}); readErr=[double]$c.ReadErrorsUncorrected } }; ConvertTo-Json -Compress -InputObject @($r)`
 	c := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps)
 	hideWindow(c)
 	done := make(chan []byte, 1)
@@ -303,6 +315,15 @@ func serverSmart() []srvDisk {
 	case b := <-done:
 		var l []srvDisk
 		json.Unmarshal(b, &l)
+		for i := range l {
+			w, co := 0.0, l[i].Wear != nil
+			if co {
+				w = *l[i].Wear
+			}
+			if v := sucKhoeTuWear(l[i].Type, w, co); v >= 0 {
+				l[i].HealthPct = &v
+			}
+		}
 		return l
 	case <-time.After(time.Minute):
 		if c.Process != nil {

@@ -3114,6 +3114,26 @@ var PAT = [
 "剩余 $1%"
 ],
 [
+"^(\\d+) lỗi đường truyền, nên thay dây SATA$",
+"$1 interface errors, replace the SATA cable",
+"$1 次接口传输错误，建议更换 SATA 数据线"
+],
+[
+"^tuổi thọ SSD chỉ còn (\\d+)%$",
+"SSD life left only $1%",
+"固态硬盘剩余寿命仅 $1%"
+],
+[
+"^Dây cáp ổ cứng có vấn đề, nên thay dây SATA: (.+)$",
+"Hard drive cable problem, replace the SATA cable: $1",
+"硬盘数据线有问题，建议更换 SATA 数据线：$1"
+],
+[
+"^(.+) \\((\\d+) lần\\)$",
+"$1 ($2 times)",
+"$1（$2 次）"
+],
+[
 "^(\\d+) khối chờ thay$",
 "$1 sectors pending reallocation",
 "$1 个待映射扇区"

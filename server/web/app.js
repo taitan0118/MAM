@@ -114,6 +114,12 @@ const infoNote = x => el('div', { class: 'note' }, el('span', { html: '<svg view
 const MAU_LOAI = { camera: '#2563eb', attend: '#7c3aed', switch: '#0d9488', router: '#c2410c', wifi: '#0369a1', led: '#be185d', other: '#64748b' };
 const mauLoai = k => MAU_LOAI[k] || MAU_LOAI.other;
 const diskPill = h => /^(sắp hỏng|unhealthy)$/i.test(h) ? 'crit' : (/^(tốt|healthy|ok)$/i.test(h) ? 'ok' : 'warn');
+// Chữ trong viên tình trạng ổ. CỐ Ý bỏ % khi ổ đã "Sắp hỏng": % là healthPct — sức khỏe CÒN LẠI (giá
+// trị chuẩn hóa S.M.A.R.T thấp nhất, agent/lib.ps1), còn nhãn chấm theo SỐ KHỐI HỎNG THÔ (disks.go).
+// Hai thang đo khác nhau dán cạnh nhau ra "Sắp hỏng 100%", ai cũng đọc thành "hỏng 100%" (đại ca đọc
+// nhầm 05/12, hai lần). Ổ đã sắp hỏng thì thứ đáng đọc là dòng lý do bên dưới, không phải con số này.
+// Ổ "Tốt" / "Cần chú ý" vẫn giữ % vì ở đó nhãn và số cùng chiều, không gây hiểu nhầm.
+const diskNhan = d => t(d.health) + (d.healthPct != null && diskPill(d.health) !== 'crit' ? ' ' + Math.round(d.healthPct) + '%' : '');
 const pill = (cls, x) => el('span', { class: 'pill ' + cls }, el('span', { class: 'd' }), x);
 const card = (title, sub, body, right) => el('div', { class: 'card' }, el('div', { class: 'card-h' }, el('h3', {}, title), sub ? el('span', { class: 'sub' }, '· ' + t(sub)) : null, el('div', { style: 'flex:1' }), right), el('div', { class: 'card-b' }, body));
 const kpi = (label, color, val, sub, fill) => el('div', { class: 'kpi' }, el('div', { class: 'lbl' }, el('span', { class: 'dot', style: 'background:' + color }), label), el('div', { class: 'val', style: 'color:' + color }, val), el('div', { class: 'sub' }, sub || ''), fill != null ? el('div', { class: 'kfill' }, el('i', { style: 'width:' + Math.max(0, Math.min(100, fill)) + '%;background:' + color })) : null);
@@ -523,7 +529,7 @@ VIEWS.detail = async (v, quiet) => {
     const ds = hw.disks || [];
     if (hw.smartFail) body.append(el('div', { style: 'margin-bottom:12px' }, infoNote('Windows báo có ổ cứng dự báo sắp hỏng (S.M.A.R.T). Hãy sao lưu dữ liệu và thay ổ sớm.')));
     body.append(card('Ổ cứng vật lý', 'sức khỏe theo chỉ số S.M.A.R.T của ổ', table(['Ổ', 'Loại', 'Dung lượng', 'Tình trạng', 'Nhiệt độ', 'Mòn', 'Giờ chạy'], ds.map(d => el('tr', { class: 'nohover' }, el('td', {}, el('div', { style: 'font-weight:600' }, d.model), el('div', { style: 'font-size:11.5px;color:var(--faint)' }, d.serial || '')), el('td', {}, d.type || '—'), el('td', { class: 'mono' }, d.sizeGB ? d.sizeGB + ' GB' : '—'),
-      el('td', {}, d.health ? pill(diskPill(d.health), t(d.health) + (d.healthPct != null ? ' ' + Math.round(d.healthPct) + '%' : '')) : pill('warn', 'Không rõ'), d.note ? el('div', { style: 'font-size:11.5px;color:var(--muted);margin-top:2px' }, t(d.note)) : null), el('td', { class: 'mono' }, d.tempC != null ? d.tempC + '°C' : '—'),
+      el('td', {}, d.health ? pill(diskPill(d.health), diskNhan(d)) : pill('warn', 'Không rõ'), d.note ? el('div', { style: 'font-size:11.5px;color:var(--muted);margin-top:2px' }, t(d.note)) : null), el('td', { class: 'mono' }, d.tempC != null ? d.tempC + '°C' : '—'),
       el('td', { class: 'mono' }, d.wear != null ? d.wear + '%' : '—'), el('td', { class: 'mono' }, d.hours != null ? t('{0} giờ', d.hours) : '—'))), 'Agent chưa gửi thông tin ổ cứng')));
     if (ctl && !off) {
       const smartBox = el('div', { style: 'margin-top:12px' });
@@ -535,7 +541,7 @@ VIEWS.detail = async (v, quiet) => {
           const rows = d.hasData ? await api('GET', '/api/machines/' + m.id + '/cmd/' + d.id + '/data') : [];
           smartBox.innerHTML = '';
           smartBox.append(card('Kết quả S.M.A.R.T (trực tiếp)', 'vừa đọc từ ' + m.name, table(['Ổ', 'Loại', 'Tình trạng', 'Nhiệt độ', 'Mòn', 'Giờ chạy'], rows.map(x => el('tr', { class: 'nohover' }, el('td', {}, x.model || x.name), el('td', {}, x.type || x.bus || '—'),
-            el('td', {}, x.health ? pill(diskPill(x.health), t(x.health) + (x.healthPct != null ? ' ' + Math.round(x.healthPct) + '%' : '')) : pill('warn', x.status || 'Không rõ'), x.note ? el('div', { style: 'font-size:11.5px;color:var(--muted);margin-top:2px' }, t(x.note)) : null),
+            el('td', {}, x.health ? pill(diskPill(x.health), diskNhan(x)) : pill('warn', x.status || 'Không rõ'), x.note ? el('div', { style: 'font-size:11.5px;color:var(--muted);margin-top:2px' }, t(x.note)) : null),
             el('td', { class: 'mono' }, (x.tempC != null ? x.tempC : x.temp) != null ? (x.tempC != null ? x.tempC : x.temp) + '°C' : '—'), el('td', { class: 'mono' }, x.wear != null ? x.wear + '%' : '—'), el('td', { class: 'mono' }, x.hours != null ? x.hours : '—'))), 'Không đọc được')));
         } catch (e) { smartBox.innerHTML = ''; smartBox.append(infoNote(e.message)); }
       } }, 'Kiểm tra S.M.A.R.T ngay'), smartBox));
@@ -1195,7 +1201,7 @@ const diskLine = d => {
   return el('div', { style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:1px 0', title: tip.join(' · ') },
     el('span', { class: 'mono', style: 'font-size:12px' }, (d.sizeGB ? d.sizeGB + ' GB' : '') + (d.type ? ' ' + d.type : '')),
     el('span', { style: 'font-size:12px;color:var(--muted)' }, d.model || ''),
-    d.health ? el('span', { title: d.note ? t(d.note) : '' }, pill(diskPill(d.health), t(d.health) + (d.healthPct != null ? ' ' + Math.round(d.healthPct) + '%' : ''))) : null,
+    d.health ? el('span', { title: d.note ? t(d.note) : '' }, pill(diskPill(d.health), diskNhan(d))) : null,
     // tuổi thọ còn 100% mà vẫn "Cần chú ý" thì lý do nằm ở đây (khối hỏng đã thay chẳng hạn)
     d.note ? el('div', { style: 'font-size:11.5px;color:var(--muted);margin-top:2px' }, t(d.note)) : null);
 };
@@ -2119,7 +2125,7 @@ async function mirrorCard() {
     : st.ok ? el('div', {}, pill('ok', 'Hoạt động tốt'), ' ', t('Lần cuối {0} · {1} · {2}', fmtDT(st.at), st.file, st.size < 1e6 ? Math.ceil(st.size / 1024) + ' KB' : (st.size / 1e6).toFixed(1) + ' MB'))
     : el('div', {}, pill('crit', 'Lỗi'), ' ', el('span', { style: 'color:var(--crit)' }, t('Lần cuối {0}: {1}', fmtDT(st.at), st.err)));
   const disks = (st.disk || []).map(d => el('div', { class: 'srow' }, el('span', {}, d.name),
-    el('b', {}, d.totalGB ? t('{0} / {1} GB trống', num(d.freeGB, 0), num(d.totalGB, 0)) : [/^healthy$/i.test(d.health) ? pill('ok', d.health) : pill('crit', d.health || 'Không rõ'), d.wear ? ' · ' + t('mòn {0}%', num(d.wear, 0)) : '', d.readErr ? ' · ' + t('{0} lỗi đọc', d.readErr) : ''])));
+    el('b', {}, d.totalGB ? t('{0} / {1} GB trống', num(d.freeGB, 0), num(d.totalGB, 0)) : [d.health ? pill(/^healthy$/i.test(d.health) ? 'ok' : 'crit', diskNhan(d)) : pill('crit', 'Không rõ'), d.wear ? ' · ' + t('mòn {0}%', num(d.wear, 0)) : '', d.readErr ? ' · ' + t('{0} lỗi đọc', d.readErr) : ''])));
   return card('Sao lưu sang ổ khác', 'mỗi giờ, giữ 24 bản theo giờ, 7 theo ngày, 4 theo tuần, 12 theo tháng', el('div', { style: 'display:flex;flex-direction:column;gap:12px' },
     el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, inp, el('button', { class: 'btn primary', onclick: () => go2({ dir: inp.value }) }, 'Lưu và sao lưu ngay'), st.dir ? el('button', { class: 'btn', onclick: () => go2({ run: true }) }, 'Sao lưu ngay') : null, st.dir ? el('button', { class: 'btn', onclick: () => go2({ dir: '' }) }, 'Tắt') : null),
     stat,

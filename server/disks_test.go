@@ -53,7 +53,9 @@ func TestRateDisk(t *testing.T) {
 
 func TestRateDisksTrongHw(t *testing.T) {
 	hw := map[string]interface{}{"disks": []interface{}{
-		map[string]interface{}{"smart": true, "lifeLeft": 10.0},
+		// 30% chứ không phải 10%: từ 1.1.126 mức ≤ 10% là "Sắp hỏng" (SSD cạn mực là chết hẳn).
+		// Test này kiểm việc duyệt danh sách ổ, đừng để nó dẫm lên ranh giới của mức chấm.
+		map[string]interface{}{"smart": true, "lifeLeft": 30.0},
 		map[string]interface{}{"health": "OK"},
 		"rác",
 	}}

@@ -35,6 +35,10 @@ func (s *Server) checkMachine(m *Machine, l *Live) {
 	// m.Hw đã được rateDisks chấm ngay trước lượt gọi này (agent_api.go), nên ở đây chỉ việc đọc.
 	hong := oSapHong(m.Hw)
 	s.cond(m, "smart", "crit", hong != "", "Ổ cứng sắp hỏng: "+hong)
+	// Lỗi đường truyền để mức warn, KHÔNG phải crit: ổ vẫn tốt, hỏng là sợi dây — không đáng gọi điện
+	// lúc nửa đêm, nhưng để mặc thì lỗi tích thành hỏng thật. Câu cảnh báo nói luôn việc phải làm.
+	cap := oLoiCap(m.Hw)
+	s.cond(m, "cable", "warn", cap != "", "Dây cáp ổ cứng có vấn đề, nên thay dây SATA: "+cap)
 	s.cond(m, "offline", "crit", false, "") // máy đã báo lại: đóng cảnh báo mất kết nối
 }
 

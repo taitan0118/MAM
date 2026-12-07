@@ -79,7 +79,9 @@ function Get-MamHw {
       $disks[$i].smart = $true
       if ($at.ContainsKey(9)) { $disks[$i].hours = [int64]$at[9] }
       if ($at.ContainsKey(194)) { $disks[$i].tempC = [int]([int64]$at[194] -band 255) }
-      foreach ($m in @(@(5, 'realloc'), @(197, 'pending'), @(198, 'offline'), @(187, 'uncorrect'))) {
+      # 199 = UltraDMA CRC: lỗi trên ĐƯỜNG TRUYỀN (dây SATA, cổng), KHÔNG phải mặt đĩa hỏng. Thiếu nó
+      # thì ổ lỗi dây bị quy oan là ổ sắp chết (máy VN10450: 103.154 lỗi 199 mà MAM chỉ thấy 2 lỗi 187).
+      foreach ($m in @(@(5, 'realloc'), @(197, 'pending'), @(198, 'offline'), @(187, 'uncorrect'), @(199, 'crcErr'))) {
         if ($at.ContainsKey($m[0])) { $disks[$i][$m[1]] = [int64]$at[$m[0]] }
       }
       # % sức khỏe: mỗi chỉ số SMART có giá trị chuẩn hóa 100 = như mới, tụt dần khi ổ yếu.
