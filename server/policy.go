@@ -135,6 +135,16 @@ func (s *Server) hPolicies(w http.ResponseWriter, r *http.Request, me *Account) 
 		jerr(w, 400, "Tên tiến trình không hợp lệ (mỗi dòng một tên, ví dụ steam.exe)")
 		return
 	}
+	// Bật công tắc mà danh sách trống = "bật như không bật": agent nhận chính sách rỗng và không chặn gì,
+	// Console trước đây vẫn báo "Đã lưu chính sách". Từ chối thẳng để người dùng biết mình còn thiếu gì.
+	if in.SitesOn && len(in.Sites) == 0 {
+		jerr(w, 400, "Đã bật chặn web nhưng chưa nhập trang nào: nhập ít nhất một tên miền (ví dụ facebook.com), hoặc tắt chặn web")
+		return
+	}
+	if in.AppsOn && len(in.Apps) == 0 {
+		jerr(w, 400, "Đã bật chặn ứng dụng nhưng chưa nhập ứng dụng nào: nhập ít nhất một tên tiến trình (ví dụ steam.exe), hoặc tắt chặn ứng dụng")
+		return
+	}
 	if in.HoursOn && (!reHHMM.MatchString(in.From) || !reHHMM.MatchString(in.To) || in.From == in.To) {
 		jerr(w, 400, "Giờ không hợp lệ (dạng 07:30, hai mốc phải khác nhau)")
 		return

@@ -14,7 +14,8 @@ echo "== Server (Windows, Linux, macOS)"
  GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "../$OUT/server/mac/mam-server-amd64" .
  GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "../$OUT/server/mac/mam-server-arm64" .)
 echo "== Console desktop (Windows, Linux, macOS)"
-(cd console && go vet ./... && go test ./...
+# -unsafeptr=false: hookProc nhận lParam là con trỏ thật do Windows truyền vào, vet không biết nên báo sai
+(cd console && go vet -unsafeptr=false ./... && go test ./...
  LD="-s -w -X main.Version=$VER"
  GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$LD -H windowsgui" -o "../$OUT/console/windows/mam-console.exe" .
  GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "$LD" -o "../$OUT/console/linux/mam-console" .

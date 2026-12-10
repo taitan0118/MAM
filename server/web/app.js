@@ -1259,6 +1259,7 @@ VIEWS.policy = async v => {
   groups = g.groups.map(x => x.name);
   const gsel = select([['', 'Chưa phân nhóm'], ...groups.map(x => [x, x])], VIEWS.policy.cur || '', x => { VIEWS.policy.cur = x; render(); });
   const cur = VIEWS.policy.cur || '';
+  const nmay = cur === '' ? (g.ungrouped || 0) : ((g.groups.find(x => x.name === cur) || {}).count || 0);
   const p = list.find(x => x.group === cur) || { group: cur, usb: false, sitesOn: false, sites: [], appsOn: false, apps: [], hoursOn: false, from: '08:00', to: '18:00' };
   const usb = el('input', { type: 'checkbox', checked: p.usb });
   const sitesOn = el('input', { type: 'checkbox', checked: p.sitesOn }), sites = el('textarea', { class: 'input', rows: 4, placeholder: 'facebook.com\nyoutube.com', style: 'width:100%' }, (p.sites || []).join('\n'));
@@ -1267,12 +1268,14 @@ VIEWS.policy = async v => {
   const dis = !isSuper();
   [usb, sitesOn, sites, appsOn, apps, hoursOn, from, to].forEach(x => x.disabled = dis);
   v.append(el('div', { class: 'filters' }, el('div', { class: 'grow' }, field('Áp dụng cho nhóm máy', gsel))));
+  v.append(el('div', { style: 'font-size:12.5px;margin-top:2px;color:var(--' + (nmay ? 'muted' : 'warn') + ')' },
+    nmay ? 'Chính sách này áp cho ' + nmay + ' máy trong nhóm.' : 'Nhóm này chưa có máy nào, lưu chính sách cũng không máy nào bị áp.'));
   if (!isSuper()) v.append(infoNote('Chỉ Super admin đổi chính sách. Bạn đang xem.'));
   v.append(el('div', { style: 'margin-top:12px;display:flex;flex-direction:column;gap:12px' },
-    card('Khóa ổ USB', 'chặn mọi USB lưu trữ cắm vào máy trong nhóm này', el('label', { class: 'chk' }, usb, 'Bật khóa USB')),
+    card('Khóa ổ USB', 'chặn mọi USB lưu trữ cắm vào máy trong nhóm này', el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, el('label', { class: 'chk' }, usb, 'Bật khóa USB'), el('div', { style: 'font-size:11.5px;color:var(--faint)' }, 'Chỉ chặn ổ cắm vào SAU khi máy nhận chính sách. Ổ đang cắm sẵn phải rút ra cắm lại mới bị chặn.'))),
     card('Chặn trang web', 'theo tên miền, mỗi dòng một trang', el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, el('label', { class: 'chk' }, sitesOn, 'Bật chặn web'), sites, el('div', { style: 'font-size:11.5px;color:var(--faint)' }, 'Khi bật, agent chặn bằng bộ lọc DNS ngay trên máy: chặn cả mọi tên miền phụ (m., web., video, ảnh) trên mọi trình duyệt, kèm các máy chủ DNS mã hóa trình duyệt hay dùng để lách. Có tác dụng trên Windows và macOS chạy agent 1.1.43 trở lên; Linux chỉ chặn qua file hosts. Trình duyệt đang mở cần tải lại trang.'))),
-    card('Chặn ứng dụng', 'theo tên tiến trình .exe, mỗi dòng một ứng dụng', el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, el('label', { class: 'chk' }, appsOn, 'Bật chặn ứng dụng'), apps)),
-    card('Giờ được dùng máy', 'ngoài khoảng này máy tự khóa', el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, el('label', { class: 'chk' }, hoursOn, 'Bật giới hạn giờ'), el('div', { style: 'display:flex;gap:10px;align-items:center' }, field('Từ', from), field('Đến', to)))),
+    card('Chặn ứng dụng', 'theo tên tiến trình .exe, mỗi dòng một ứng dụng', el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, el('label', { class: 'chk' }, appsOn, 'Bật chặn ứng dụng'), apps, el('div', { style: 'font-size:11.5px;color:var(--faint)' }, 'Không chặn lúc mở: agent tắt ứng dụng trong vòng 8 giây sau khi nó chạy. Đổi tên file .exe thì không chặn được.'))),
+    card('Giờ được dùng máy', 'ngoài khoảng này máy bị đẩy về màn hình đăng nhập', el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, el('label', { class: 'chk' }, hoursOn, 'Bật giới hạn giờ'), el('div', { style: 'display:flex;gap:10px;align-items:center' }, field('Từ', from), field('Đến', to)), el('div', { style: 'font-size:11.5px;color:var(--faint)' }, 'Đây là khoảng giờ ĐƯỢC dùng máy. Mặc định 08:00–18:00 chính là giờ làm việc, nên để nguyên rồi bật trong giờ làm sẽ không thấy gì xảy ra. Cần Windows Pro trở lên (dùng tsdiscon); Windows Home không khóa được.'))),
     isSuper() ? el('div', {}, el('button', { class: 'btn primary', onclick: async () => {
       const sl = sites.value.split('\n'), al = apps.value.split('\n');
       try { await api('PUT', '/api/policies', { group: cur, usb: usb.checked, sitesOn: sitesOn.checked, sites: sl, appsOn: appsOn.checked, apps: al, hoursOn: hoursOn.checked, from: from.value, to: to.value }); toast('Đã lưu chính sách'); render(); } catch (e) { fail(e); } } }, 'Lưu chính sách')) : null));
