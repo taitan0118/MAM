@@ -1262,14 +1262,14 @@ VIEWS.policy = async v => {
   const nmay = cur === '' ? (g.ungrouped || 0) : ((g.groups.find(x => x.name === cur) || {}).count || 0);
   const p = list.find(x => x.group === cur) || { group: cur, usb: false, sitesOn: false, sites: [], appsOn: false, apps: [], hoursOn: false, from: '08:00', to: '18:00' };
   const usb = el('input', { type: 'checkbox', checked: p.usb });
-  const sitesOn = el('input', { type: 'checkbox', checked: p.sitesOn }), sites = el('textarea', { class: 'input', rows: 4, placeholder: 'facebook.com\nyoutube.com', style: 'width:100%' }, (p.sites || []).join('\n'));
-  const appsOn = el('input', { type: 'checkbox', checked: p.appsOn }), apps = el('textarea', { class: 'input', rows: 4, placeholder: 'steam.exe\nleague of legends.exe', style: 'width:100%' }, (p.apps || []).join('\n'));
+  const sitesOn = el('input', { type: 'checkbox', checked: p.sitesOn }), sites = el('textarea', { class: 'input', rows: 4, placeholder: 'Ô đang trống. Mỗi dòng một tên miền, ví dụ: facebook.com', style: 'width:100%' }, (p.sites || []).join('\n'));
+  const appsOn = el('input', { type: 'checkbox', checked: p.appsOn }), apps = el('textarea', { class: 'input', rows: 4, placeholder: 'Ô đang trống. Mỗi dòng một tên tiến trình, ví dụ: steam.exe', style: 'width:100%' }, (p.apps || []).join('\n'));
   const hoursOn = el('input', { type: 'checkbox', checked: p.hoursOn }), from = input('', 'time', p.from || '08:00'), to = input('', 'time', p.to || '18:00');
   const dis = !isSuper();
   [usb, sitesOn, sites, appsOn, apps, hoursOn, from, to].forEach(x => x.disabled = dis);
   v.append(el('div', { class: 'filters' }, el('div', { class: 'grow' }, field('Áp dụng cho nhóm máy', gsel))));
   v.append(el('div', { style: 'font-size:12.5px;margin-top:2px;color:var(--' + (nmay ? 'muted' : 'warn') + ')' },
-    nmay ? 'Chính sách này áp cho ' + nmay + ' máy trong nhóm.' : 'Nhóm này chưa có máy nào, lưu chính sách cũng không máy nào bị áp.'));
+    nmay ? t('Chính sách này áp cho {0} máy trong nhóm.', nmay) : 'Nhóm này chưa có máy nào, lưu chính sách cũng không máy nào bị áp.'));
   if (!isSuper()) v.append(infoNote('Chỉ Super admin đổi chính sách. Bạn đang xem.'));
   v.append(el('div', { style: 'margin-top:12px;display:flex;flex-direction:column;gap:12px' },
     card('Khóa ổ USB', 'chặn mọi USB lưu trữ cắm vào máy trong nhóm này', el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, el('label', { class: 'chk' }, usb, 'Bật khóa USB'), el('div', { style: 'font-size:11.5px;color:var(--faint)' }, 'Chỉ chặn ổ cắm vào SAU khi máy nhận chính sách. Ổ đang cắm sẵn phải rút ra cắm lại mới bị chặn.'))),

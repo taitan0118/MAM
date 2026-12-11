@@ -68,7 +68,11 @@ func setDohLock(on bool) {
 		}
 		hidden("reg", "add", ff, "/v", "Enabled", "/t", "REG_DWORD", "/d", "0", "/f").Run()
 		hidden("reg", "add", ff, "/v", "Locked", "/t", "REG_DWORD", "/d", "1", "/f").Run()
-		hidden("netsh", "advfirewall", "firewall", "add", "rule", "name=MAM-Block-DoT", "dir=out", "action=block", "protocol=TCP", "remoteport=853").Run()
+		// Rule này bịt DNS-over-TLS (cổng 853). Tạo không được thì máy còn đường lách, phải nói ra.
+		// Lưu ý: rule chỉ có tác dụng ở profile tường lửa đang BẬT — máy ngoài domain thường tắt Private.
+		if err := hidden("netsh", "advfirewall", "firewall", "add", "rule", "name=MAM-Block-DoT", "dir=out", "action=block", "protocol=TCP", "remoteport=853").Run(); err != nil {
+			log.Printf("không tạo được rule tường lửa chặn DoT 853: %v", err)
+		}
 	} else {
 		for _, k := range []string{chrome, edge, coccoc} {
 			hidden("reg", "delete", k, "/v", "DnsOverHttpsMode", "/f").Run()

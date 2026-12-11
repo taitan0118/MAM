@@ -410,6 +410,7 @@ func runLoop() {
 				saveConfig()
 			}
 			if out.Policy != nil {
+				logPolicy(out.Policy)
 				osApplyPolicy(out.Policy)
 			}
 			if out.Screen != nil {

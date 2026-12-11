@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -33,4 +34,44 @@ func inWindow(now time.Time, from, to string) bool {
 		return cur >= f && cur < t
 	}
 	return cur >= f || cur < t
+}
+
+// Dòng log mỗi khi chính sách nhận được khác lần trước. Trước đây agent chỉ ghi log lúc TẮT bộ lọc
+// DNS, bật thì im, nên muốn biết một máy đã nhận chính sách chưa thì phải vào tận máy đó dò registry
+// và netsh bằng tay — không làm được với cả phòng máy. Dòng này lên luôn tab "Lỗi của máy" của Console.
+var policyLogged string
+
+func logPolicy(p *Policy) {
+	if d := policyDesc(p); d != policyLogged {
+		policyLogged = d
+		log.Printf("nhận chính sách: %s", d)
+	}
+}
+
+func policyDesc(p *Policy) string {
+	var s []string
+	if p.USB {
+		s = append(s, "USB chặn")
+	}
+	if len(p.Sites) > 0 {
+		s = append(s, "web chặn "+strconv.Itoa(len(p.Sites))+" trang ("+few(p.Sites)+")")
+	}
+	if len(p.Apps) > 0 {
+		s = append(s, "ứng dụng chặn "+strconv.Itoa(len(p.Apps))+" ("+few(p.Apps)+")")
+	}
+	if p.Hours != nil {
+		s = append(s, "giờ được dùng "+p.Hours.From+"-"+p.Hours.To)
+	}
+	if len(s) == 0 {
+		return "không hạn chế gì"
+	}
+	return strings.Join(s, " · ")
+}
+
+// few: ba mục đầu, đủ để nhận ra chính sách nào mà không làm log phình với danh sách 100 dòng.
+func few(xs []string) string {
+	if len(xs) > 3 {
+		return strings.Join(xs[:3], ", ") + ", …"
+	}
+	return strings.Join(xs, ", ")
 }

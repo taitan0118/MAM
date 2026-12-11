@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -62,4 +63,43 @@ func TestBatChanMaDanhSachTrongThiTuChoi(t *testing.T) {
 	// tắt công tắc thì danh sách trống vẫn hợp lệ (gỡ chính sách cũ)
 	code, msg = luu(t, f, base)
 	expect(t, code, 200, "tắt hết, danh sách trống: "+msg)
+}
+
+// Gốc của chuyện "bật như không bật": ô nhập hiện chữ mờ facebook.com/youtube.com trông y như
+// đã nhập sẵn. Placeholder phải nói rõ ô đang trống, và mấy câu mới phải có bản dịch EN/ZH —
+// i18n.js nay sửa tay, không sinh từ i18n-src nữa (xem CẢNH BÁO trong i18n-src/README.txt).
+func TestOChinhSachNoiRoDangTrongVaCoBanDich(t *testing.T) {
+	js, err := os.ReadFile("web/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"Ô đang trống. Mỗi dòng một tên miền", "Ô đang trống. Mỗi dòng một tên tiến trình"} {
+		if !strings.Contains(string(js), s) {
+			t.Errorf("app.js thiếu placeholder nói rõ ô trống: %q", s)
+		}
+	}
+	for _, s := range []string{"placeholder: 'facebook.com\\nyoutube.com'", "placeholder: 'steam.exe\\nleague of legends.exe'"} {
+		if strings.Contains(string(js), s) {
+			t.Errorf("app.js còn placeholder cũ dễ đọc nhầm thành giá trị: %s", s)
+		}
+	}
+
+	i18n, err := os.ReadFile("web/i18n.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{
+		"Chính sách này áp cho {0} máy trong nhóm.",
+		"Ô đang trống. Mỗi dòng một tên miền, ví dụ: facebook.com",
+		"Đã bật chặn web nhưng chưa nhập trang nào",
+		"ngoài khoảng này máy bị đẩy về màn hình đăng nhập",
+	} {
+		// mỗi khóa phải có ở CẢ hai bảng EN và ZH
+		if n := strings.Count(string(i18n), s); n < 2 {
+			t.Errorf("i18n.js có %d lần %q, cần đủ cả EN và ZH", n, s)
+		}
+	}
+	if strings.Contains(string(i18n), "ngoài khoảng này máy tự khóa") {
+		t.Error("i18n.js còn khóa cũ 'ngoài khoảng này máy tự khóa', app.js đã đổi câu")
+	}
 }

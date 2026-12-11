@@ -1267,7 +1267,7 @@ var EN = {
 "cần biết cấu hình router, có rủi ro nếu làm sai": "requires router configuration; risky if done wrong",
 "gửi khi có cảnh báo mới mở hoặc yêu cầu hỗ trợ gấp": "sent when a new alert opens or an urgent support request arrives",
 "mật khẩu / app password": "password / app password",
-"ngoài khoảng này máy tự khóa": "outside this window the machine locks itself",
+"ngoài khoảng này máy bị đẩy về màn hình đăng nhập": "outside this window the machine is signed out to the login screen",
 "nhanh, không cần mở cổng router": "quick, no router port needed",
 "nơi nhận, cách nhau bằng dấu phẩy": "recipients, separated by commas",
 "phải được người ngồi máy đồng ý, hoặc nhập mật khẩu điều khiển từ xa": "the user must agree, or you enter the remote control password",
@@ -1440,6 +1440,16 @@ var EN = {
 "Máy %s gửi file %s (%s)": "Machine %s sent file %s (%s)",
 "Thư mục file chat đầy, đã dọn %d file cũ nhất, thu lại %s": "The chat file folder is full; removed the %d oldest files, freeing %s",
 "Đã dọn %d file chat không còn tin nhắn nào dùng": "Removed %d chat files no longer used by any message",
+/* chính sách 1.1.127 */
+"Chính sách này áp cho {0} máy trong nhóm.": "This policy applies to {0} machine(s) in the group.",
+"Nhóm này chưa có máy nào, lưu chính sách cũng không máy nào bị áp.": "This group has no machines yet; saving the policy will not affect any machine.",
+"Chỉ chặn ổ cắm vào SAU khi máy nhận chính sách. Ổ đang cắm sẵn phải rút ra cắm lại mới bị chặn.": "Only drives plugged in AFTER the machine receives the policy are blocked. A drive already plugged in must be unplugged and plugged back in.",
+"Không chặn lúc mở: agent tắt ứng dụng trong vòng 8 giây sau khi nó chạy. Đổi tên file .exe thì không chặn được.": "It does not block launching: the agent closes the app within 8 seconds after it starts. Renaming the .exe defeats it.",
+"Đây là khoảng giờ ĐƯỢC dùng máy. Mặc định 08:00–18:00 chính là giờ làm việc, nên để nguyên rồi bật trong giờ làm sẽ không thấy gì xảy ra. Cần Windows Pro trở lên (dùng tsdiscon); Windows Home không khóa được.": "This is the window in which the machine IS ALLOWED to be used. The default 08:00-18:00 is the working day, so leaving it as is and enabling it during work hours will appear to do nothing. Requires Windows Pro or higher (uses tsdiscon); Windows Home cannot be locked.",
+"Ô đang trống. Mỗi dòng một tên miền, ví dụ: facebook.com": "This box is empty. One domain per line, e.g. facebook.com",
+"Ô đang trống. Mỗi dòng một tên tiến trình, ví dụ: steam.exe": "This box is empty. One process name per line, e.g. steam.exe",
+"Đã bật chặn web nhưng chưa nhập trang nào: nhập ít nhất một tên miền (ví dụ facebook.com), hoặc tắt chặn web": "Web blocking is on but no site was entered: enter at least one domain (e.g. facebook.com), or turn web blocking off",
+"Đã bật chặn ứng dụng nhưng chưa nhập ứng dụng nào: nhập ít nhất một tên tiến trình (ví dụ steam.exe), hoặc tắt chặn ứng dụng": "App blocking is on but no app was entered: enter at least one process name (e.g. steam.exe), or turn app blocking off",
 };
 var ZH = {
 "Tìm máy, IP, model, serial, bản quyền…": "搜索设备、IP、型号、序列号、授权…",
@@ -2713,7 +2723,7 @@ var ZH = {
 "cần biết cấu hình router, có rủi ro nếu làm sai": "需要会配置路由器，配置错误有风险",
 "gửi khi có cảnh báo mới mở hoặc yêu cầu hỗ trợ gấp": "有新告警或紧急支持请求时发送",
 "mật khẩu / app password": "密码 / 应用专用密码",
-"ngoài khoảng này máy tự khóa": "超出此时间段电脑会自动锁定",
+"ngoài khoảng này máy bị đẩy về màn hình đăng nhập": "超出此时间段电脑会被退出到登录界面",
 "nhanh, không cần mở cổng router": "快速，无需在路由器开放端口",
 "nơi nhận, cách nhau bằng dấu phẩy": "收件人，用逗号分隔",
 "phải được người ngồi máy đồng ý, hoặc nhập mật khẩu điều khiển từ xa": "需使用者同意，或输入远程控制密码",
@@ -2886,6 +2896,16 @@ var ZH = {
 "Máy %s gửi file %s (%s)": "电脑 %s 发送了文件 %s（%s）",
 "Thư mục file chat đầy, đã dọn %d file cũ nhất, thu lại %s": "聊天文件夹已满；已清理最旧的 %d 个文件，释放 %s",
 "Đã dọn %d file chat không còn tin nhắn nào dùng": "已清理 %d 个无消息引用的聊天文件",
+/* chính sách 1.1.127 */
+"Chính sách này áp cho {0} máy trong nhóm.": "此策略应用于分组内的 {0} 台设备。",
+"Nhóm này chưa có máy nào, lưu chính sách cũng không máy nào bị áp.": "此分组还没有设备，保存策略也不会对任何设备生效。",
+"Chỉ chặn ổ cắm vào SAU khi máy nhận chính sách. Ổ đang cắm sẵn phải rút ra cắm lại mới bị chặn.": "仅阻止设备收到策略之后插入的存储盘。已插着的盘需拔出再插入才会被阻止。",
+"Không chặn lúc mở: agent tắt ứng dụng trong vòng 8 giây sau khi nó chạy. Đổi tên file .exe thì không chặn được.": "不会阻止启动：代理在应用运行后 8 秒内将其关闭。重命名 .exe 文件即可绕过。",
+"Đây là khoảng giờ ĐƯỢC dùng máy. Mặc định 08:00–18:00 chính là giờ làm việc, nên để nguyên rồi bật trong giờ làm sẽ không thấy gì xảy ra. Cần Windows Pro trở lên (dùng tsdiscon); Windows Home không khóa được.": "这是允许使用电脑的时间段。默认 08:00–18:00 正是上班时间，因此保持不变并在上班时间启用会看不到任何变化。需要 Windows 专业版或更高版本（使用 tsdiscon）；Windows 家庭版无法锁定。",
+"Ô đang trống. Mỗi dòng một tên miền, ví dụ: facebook.com": "此框为空。每行一个域名，例如 facebook.com",
+"Ô đang trống. Mỗi dòng một tên tiến trình, ví dụ: steam.exe": "此框为空。每行一个进程名，例如 steam.exe",
+"Đã bật chặn web nhưng chưa nhập trang nào: nhập ít nhất một tên miền (ví dụ facebook.com), hoặc tắt chặn web": "已启用网站拦截但未输入任何网站：请至少输入一个域名（例如 facebook.com），或关闭网站拦截",
+"Đã bật chặn ứng dụng nhưng chưa nhập ứng dụng nào: nhập ít nhất một tên tiến trình (ví dụ steam.exe), hoặc tắt chặn ứng dụng": "已启用应用拦截但未输入任何应用：请至少输入一个进程名（例如 steam.exe），或关闭应用拦截",
 };
 var PAT = [
 [
