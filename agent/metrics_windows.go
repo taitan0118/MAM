@@ -188,12 +188,19 @@ func runPS(script string, timeout time.Duration) ([]byte, error) {
 	go func() { done <- c.Wait() }()
 	select {
 	case err := <-done:
-		if msg := strings.Join(strings.Fields(errb.String()), " "); err != nil && msg != "" {
+		msg := strings.Join(strings.Fields(errb.String()), " ")
+		if r := []rune(msg); len(r) > 300 {
+			msg = string(r[:300])
+		}
+		switch {
+		case err != nil && msg != "":
 			// kèm lời PowerShell báo, không thì log chỉ có "exit status 1"
-			if r := []rune(msg); len(r) > 300 {
-				msg = string(r[:300])
-			}
 			err = fmt.Errorf("%w: %s", err, msg)
+		case err == nil && msg != "" && out.Len() == 0:
+			// PowerShell báo lỗi ra stderr nhưng vẫn thoát mã 0 và không in gì. Nuốt lời báo đó đi thì
+			// chỗ gọi chỉ thấy "unexpected end of JSON input" — đúng cái agent.log ghi sáng 14/12,
+			// không ai lần ra được nguyên nhân. Có chữ in ra thì để yên: cảnh báo lẫn với dữ liệu là bình thường.
+			err = fmt.Errorf("PowerShell: %s", msg)
 		}
 		return out.Bytes(), err
 	case <-time.After(timeout):

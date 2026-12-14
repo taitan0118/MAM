@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -94,7 +95,10 @@ func dnsApply() ([]string, error) {
 			}
 		}
 	}
-	runPS(script+"Clear-DnsClientCache", 60*time.Second)
+	// Đặt DNS hỏng là chặn web mất tác dụng mà Console vẫn báo đã áp chính sách. Phải nói ra.
+	if _, err := runPS(script+"Clear-DnsClientCache", 60*time.Second); err != nil {
+		log.Printf("bộ lọc DNS: không đặt được DNS cho card mạng: %v", err)
+	}
 	return ups, nil
 }
 
@@ -110,7 +114,10 @@ func dnsRestore() {
 		}
 	}
 	if script != "" {
-		runPS(script+"Clear-DnsClientCache", 60*time.Second)
+		// Trả hỏng thì card mạng còn trỏ vào 127.0.0.1 mà agent đã tắt bộ lọc: máy mất mạng hẳn.
+		if _, err := runPS(script+"Clear-DnsClientCache", 60*time.Second); err != nil {
+			log.Printf("bộ lọc DNS: không trả lại được DNS cũ: %v", err)
+		}
 	}
 	os.Remove(dnsBackupPath())
 }

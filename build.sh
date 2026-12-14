@@ -7,6 +7,9 @@ OUT="dist/MAM-$VER"
 rm -rf dist; mkdir -p "$OUT/server/windows" "$OUT/server/linux" "$OUT/server/mac" "$OUT/agent/windows" "$OUT/agent/windows-legacy" "$OUT/agent/linux" "$OUT/agent/mac" "$OUT/console/windows" "$OUT/console/mac" "$OUT/console/linux" "$OUT/docs" "$OUT/source"
 cp server/web/missing-intro.js agent/missing-intro.js  # cửa sổ agent dùng chung hiệu ứng logo với Console
 echo "== Kiểm thử / tests"; (cd server && go vet ./... && go test ./...)
+# agent cũng phải kiểm: nó là thứ cài lên cả trăm máy, trước đây build chỉ dò chuỗi MAMVER trong exe.
+# -unsafeptr=false: callback Windows nhận con trỏ thật dưới dạng uintptr, vet không biết nên báo sai.
+(cd agent && go vet -unsafeptr=false ./... && go test ./...)
 echo "== Server (Windows, Linux, macOS)"
 (cd server && GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "../$OUT/server/windows/mam-server.exe" .
  GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "../$OUT/server/linux/mam-server" .
