@@ -130,7 +130,11 @@ func osApplyPolicy(p *Policy) {
 	}
 	if p.Hours != nil && !inWindow(time.Now(), p.Hours.From, p.Hours.To) && activeUser() != "" && time.Since(applied.lastLock) > 45*time.Second {
 		applied.lastLock = time.Now()
-		runCommand("lock", nil)
+		// Khóa hỏng mà im thì Console vẫn báo đã áp chính sách, người ngồi máy cứ dùng bình thường
+		// và không ai biết. Dòng này lên thẳng tab "Lỗi của máy", nhìn là ra máy nào không khóa được.
+		if ok, msg := runCommand("lock", nil); !ok {
+			log.Printf("giờ được dùng máy: không khóa được máy: %s", msg)
+		}
 	}
 }
 

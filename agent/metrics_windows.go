@@ -30,6 +30,7 @@ var (
 	pConsoleSess = k32.NewProc("WTSGetActiveConsoleSessionId")
 	pWtsQuery    = wts.NewProc("WTSQuerySessionInformationW")
 	pWtsFree     = wts.NewProc("WTSFreeMemory")
+	pWtsDiscon   = wts.NewProc("WTSDisconnectSession")
 )
 
 func setupLog() {
@@ -244,9 +245,18 @@ func runCommand(typ string, args map[string]string) (bool, string) {
 	case "shutdown":
 		c = hidden("shutdown", "/s", "/t", "10", "/c", T("MAM: quản trị viên yêu cầu tắt máy"))
 	case "lock":
-		// ngắt kết nối phiên đang ngồi ở máy: quay về màn hình đăng nhập (cần Windows Pro trở lên có tsdiscon)
+		// Ngắt kết nối phiên đang ngồi ở máy: màn hình về chỗ đăng nhập, chương trình vẫn chạy tiếp.
+		// Gọi thẳng WTSDisconnectSession trong wtsapi32.dll chứ KHÔNG chạy tsdiscon.exe: file exe đó
+		// không có trên Windows Home (công ty đang có 2 máy Home), nên ở đó "giờ được dùng máy" báo
+		// áp thành công mà máy không khóa. DLL này thì bản Windows nào cũng có.
 		sid, _, _ := pConsoleSess.Call()
-		c = hidden("tsdiscon", strconv.Itoa(int(uint32(sid))))
+		if uint32(sid) == 0xFFFFFFFF {
+			return false, "Không có ai đang đăng nhập máy"
+		}
+		if r, _, e := pWtsDiscon.Call(0, sid, 1); r == 0 { // 0 = máy này, 1 = chờ ngắt xong rồi mới trả về
+			return false, "Không ngắt được phiên người dùng: " + e.Error()
+		}
+		return true, "Đã thực hiện"
 	case "message":
 		c = hidden("msg", "*", "/TIME:120", args["text"]) // msg.exe có trên Windows Pro trở lên
 	default:
