@@ -23,7 +23,7 @@ import (
 	"time"
 )
 
-const Version = "1.1.129"
+const Version = "1.1.130"
 
 //go:embed lib.ps1
 var libPS string
@@ -341,6 +341,9 @@ func runLoop() {
 		}
 		if th := currentThreats(); len(th) > 0 {
 			rep["threats"] = th
+		}
+		if pu := takePrintUse(); len(pu) > 0 {
+			rep["print"] = pu
 		}
 		evs := takeEvents()
 		if len(evs) > 0 {

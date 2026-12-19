@@ -1,0 +1,100 @@
+package main
+
+import (
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Máy in chỉ cho biết TỔNG số bản từ đầu đời, nên "đã in trong ngày" là hiệu hai mốc. Ba chuyện dễ sai:
+// bộ đếm tụt (thay bo mạch) phải cho ra 0 chứ không âm, ngày máy tắt phải KHÔNG có mốc (khác ngày in 0
+// bản), và hai lượt đo cùng ngày chỉ nới mốc cũ chứ không thêm mốc mới.
+func TestMocBoDemTinhDungSoBanDaIn(t *testing.T) {
+	s := &Server{st: State{}}
+	hom := time.Date(2026, 12, 18, 9, 0, 0, 0, time.Local)
+
+	if s.pcMark("p1", 1000, hom) != true {
+		t.Fatal("mốc đầu tiên phải được ghi")
+	}
+	if s.pcMark("p1", 1000, hom.Add(time.Minute)) != false {
+		t.Error("số đếm y hệt thì không có gì để lưu")
+	}
+	s.pcMark("p1", 1040, hom.Add(2*time.Hour))
+	if ban, ngay := s.pcDaIn("p1", hom, hom.AddDate(0, 0, 1)); ban != 40 || ngay != 1 {
+		t.Errorf("trong ngày: được %d bản / %d ngày, muốn 40 / 1", ban, ngay)
+	}
+
+	// Hôm sau in tiếp: mốc riêng của ngày đó, cộng lại ra tổng cả kỳ.
+	mai := hom.AddDate(0, 0, 1)
+	s.pcMark("p1", 1050, mai)
+	s.pcMark("p1", 1075, mai.Add(3*time.Hour))
+	if ban, ngay := s.pcDaIn("p1", hom, mai.AddDate(0, 0, 1)); ban != 65 || ngay != 2 {
+		t.Errorf("hai ngày: được %d bản / %d ngày, muốn 65 / 2", ban, ngay)
+	}
+
+	// Thay bo mạch: bộ đếm về 5. Không được ra số âm.
+	kia := mai.AddDate(0, 0, 1)
+	s.pcMark("p1", 1080, kia)
+	s.pcMark("p1", 5, kia.Add(time.Hour))
+	s.pcMark("p1", 12, kia.Add(2*time.Hour))
+	ban, _ := s.pcDaIn("p1", kia, kia.AddDate(0, 0, 1))
+	if ban < 0 {
+		t.Errorf("bộ đếm tụt cho ra số âm: %d", ban)
+	}
+	// Mốc cũ của ngày đó mới chỉ ghi 1080 ở lượt đo đầu (chưa in bản nào), nên cả ngày đúng là 7 bản
+	// in sau khi đặt lại. Quan trọng là KHÔNG ra -1068.
+	if ban != 7 {
+		t.Errorf("sau khi đặt lại: được %d, muốn 7", ban)
+	}
+
+	// Ngày máy tắt: không mốc nào, và phải phân biệt được với ngày in 0 bản.
+	nghi := kia.AddDate(0, 0, 1)
+	if ban, ngay := s.pcDaIn("p1", nghi, nghi.AddDate(0, 0, 1)); ban != 0 || ngay != 0 {
+		t.Errorf("ngày không đo được: %d bản / %d ngày, muốn 0 / 0", ban, ngay)
+	}
+
+	// Bộ đếm không đọc được (-1) thì đừng ghi gì.
+	if s.pcMark("p2", -1, hom) || len(s.st.PCount["p2"]) != 0 {
+		t.Error("bộ đếm -1 là chưa đọc được, không phải số đo")
+	}
+}
+
+func TestConsoleCoTabMayIn(t *testing.T) {
+	app, err := os.ReadFile("web/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := string(app)
+	for _, can := range []string{"devAsk(p, prnNhom(list))", "VIEWS.printers", "['printers', 'Máy in & máy photo']", "['printer', 'Máy in & máy photo']", "/api/printers", "/api/export/printers.xlsx"} {
+		if !strings.Contains(a, can) {
+			t.Errorf("app.js thiếu %q", can)
+		}
+	}
+	// Máy in từng bị giấu khỏi kết quả quét mạng; giờ phải khai được thì mới theo dõi được.
+	if strings.Contains(a, "f.kind === 'printer'") {
+		t.Error("app.js vẫn còn giấu máy in trong kết quả quét mạng")
+	}
+
+	i18n, err := os.ReadFile("web/i18n.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Khóa dịch là câu tiếng Việt, và phải có ở CẢ hai khối EN và ZH, không thì đổi ngôn ngữ xong
+	// vẫn hiện tiếng Việt.
+	s := string(i18n)
+	iZH := strings.Index(s, "\r\nvar ZH = {")
+	if iZH < 0 {
+		t.Fatal("i18n.js không có khối ZH")
+	}
+	en, zh := s[:iZH], s[iZH:]
+	for _, k := range []string{"Máy in & máy photo", "Đã in trong kỳ", "Bộ đếm", "Mực", "Số bản đã in theo ngày", "chưa đọc được"} {
+		q := "\r\n" + `"` + k + `":`
+		if !strings.Contains(en, q) {
+			t.Errorf("i18n.js khối EN thiếu khóa %q", k)
+		}
+		if !strings.Contains(zh, q) {
+			t.Errorf("i18n.js khối ZH thiếu khóa %q", k)
+		}
+	}
+}

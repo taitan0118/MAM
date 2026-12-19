@@ -184,7 +184,7 @@ func guessDevKind(ports []int, rtspOK, lastInSubnet bool) (string, string) {
 	case has[554]:
 		return "camera", "mở cổng 554 (RTSP)"
 	case has[9100] || has[515] || has[631]:
-		return "printer", "là máy in mạng — không phải thứ cần theo dõi ở đây"
+		return "printer", "là máy in hoặc máy photo mạng — khai vào để theo dõi bộ đếm và mực"
 	case has[8291]:
 		return "router", "mở cổng 8291 (Winbox) — thiết bị MikroTik"
 	case has[8443] && (has[80] || has[443]):

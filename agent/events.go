@@ -68,6 +68,9 @@ func eventLoop() {
 				os.WriteFile(evSinceFile(), []byte(strconv.FormatInt(since, 10)), 0o600)
 			}
 		}
+		if l, ok := scanPrintJobs(); ok {
+			setPrintUse(l) // cùng nhịp 10 phút, khỏi thêm một vòng lặp nữa
+		}
 		time.Sleep(10 * time.Minute)
 	}
 }

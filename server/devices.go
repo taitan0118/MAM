@@ -26,7 +26,7 @@ type NetDev struct {
 	// Tên tiếng Trung lấy nguyên từ file gốc; Console để tiếng Trung thì hiện tên này.
 	NameZH string `json:"nameZh,omitempty"`
 	IP     string `json:"ip"`
-	Kind   string `json:"kind"` // camera | attend | switch | other
+	Kind   string `json:"kind"` // camera | attend | switch | printer | other
 	// Một thiết bị có thể thuộc NHIỀU nhóm: camera khu Hải Quan vừa nằm trong danh sách Hải Quan
 	// vừa nằm trong danh sách chung của công ty, phải đếm được ở cả hai chỗ.
 	Groups []string `json:"groups"`
@@ -39,6 +39,9 @@ type NetDev struct {
 	MAC  string `json:"mac"`  // MAC lần kiểm đầu, để biết IP có bị thiết bị khác chiếm
 	// Đường ảnh JPEG đã dò ra được của camera này, để lần sau khỏi thử lại cả danh sách.
 	SnapPath string `json:"snapPath,omitempty"`
+	// Máy in: tên cộng đồng SNMP. Để trống = "public" (mặc định của mọi máy in). Không phải mật khẩu
+	// nên API trả ra được; máy nào đổi community thì khai ở đây.
+	Community string `json:"community,omitempty"`
 
 	// Trạng thái lượt kiểm gần nhất: chỉ ở RAM, mất khi khởi động lại server (kiểm lại sau 1 phút).
 	Up      bool      `json:"-"`
@@ -52,6 +55,11 @@ type NetDev struct {
 	VidAt   time.Time `json:"-"` // lượt đo hình gần nhất
 	Miss    int       `json:"-"` // số lượt liên tiếp không gọi được
 	VidMiss int       `json:"-"` // số lượt đo hình liên tiếp không có hình
+	// Máy in: kết quả hỏi SNMP gần nhất. nil = chưa hỏi được lần nào (PrLoi nói vì sao) — KHÁC hẳn
+	// đọc được mà bộ đếm bằng 0.
+	Pr    *PrinterInfo `json:"-"`
+	PrLoi string       `json:"-"`
+
 	SaiTK   bool      `json:"-"` // camera từ chối tài khoản: chưa biết có hình hay không
 	VidLoi  string    `json:"-"` // lý do thật của lượt đo hình gần nhất, để Console khỏi phải đoán
 	KhongDo bool      `json:"-"` // hỏi không tới camera: chưa biết nó có hình hay không
@@ -209,6 +217,8 @@ var devPorts = map[string][]int{
 	"attend": {4370, 80, 443},
 	"switch": {80, 443, 22, 23},
 	"led":    {6000, 5005, 10001, 8899, 80},
+	// Máy in: 9100 (in thẳng) trước, rồi 515 (LPR) và 631 (IPP). Năm máy in trong công ty đều mở cả ba.
+	"printer": {9100, 515, 631, 80},
 	"wifi":   {80, 443, 22, 8443},
 	"router": {80, 443, 22, 23}, // trùng cổng với switch: nhìn cổng không phân biệt được, nên để người dùng khai loại
 	"other":  {80, 443, 22},
@@ -308,6 +318,21 @@ func checkDev(ctx context.Context, d NetDev, wantVid bool) NetDev {
 	}
 	if out.Up != d.Up || d.Since.IsZero() {
 		out.Since = out.Checked
+	}
+	// Máy in còn sống thì hỏi luôn SNMP cho biết model, bộ đếm, mực, lỗi. Hỏi xong mới trả về nên một
+	// máy in câm làm chậm lượt kiểm tối đa 2×3 giây (snmpAsk hỏi lại một lần) — vì vậy KHÔNG hỏi máy
+	// đang chết, và giữ hạn ngắn.
+	if out.Up && d.Kind == "printer" && ctx.Err() == nil {
+		if p, err := readPrinter(d.IP, d.Community, 3*time.Second); err == nil {
+			out.Pr, out.PrLoi = p, ""
+		} else {
+			// Giữ lại số đo cũ: máy in ngủ hay bận in thường bỏ qua một lượt hỏi, xóa đi thì Console
+			// nhấp nháy giữa "có số" và "chưa đọc được" mỗi phút.
+			out.PrLoi = "Không hỏi được SNMP: " + err.Error()
+		}
+	}
+	if !out.Up {
+		out.Pr, out.PrLoi = nil, ""
 	}
 	return out
 }
@@ -411,6 +436,14 @@ func (s *Server) checkDevices(ctx context.Context, ids map[string]bool) {
 		d.MACNow, d.Checked, d.Since, d.VidAt = x.MACNow, x.Checked, x.Since, x.VidAt
 		d.Miss, d.VidMiss = x.Miss, x.VidMiss
 		d.SaiTK, d.VidLoi, d.KhongDo = x.SaiTK, x.VidLoi, x.KhongDo
+		d.PrLoi = x.PrLoi
+		if x.Pr != nil {
+			d.Pr = x.Pr
+			// Ghi mốc bộ đếm để tính được "đã in trong ngày"; máy in chỉ cho biết tổng từ đầu đời.
+			if s.pcMark(d.ID, x.Pr.Counter, x.Checked) {
+				luu = true
+			}
+		}
 		if d.MAC == "" && x.MACNow != "" { // lần đầu kiểm được: ghi nhớ để sau biết IP có bị chiếm
 			d.MAC = x.MACNow
 			luu = true

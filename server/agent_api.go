@@ -21,6 +21,7 @@ type reportIn struct {
 	Threats []ThreatIn             `json:"threats"`
 	Macs    []string               `json:"macs"`
 	Events  []SysEvent             `json:"events"`
+	Print   []PrintUse             `json:"print"` // in qua máy tính, xem printuse.go
 	Host    string                 `json:"host"`
 	OS      string                 `json:"os"`
 	UpdNote string                 `json:"updNote"` // kết quả lượt tự cập nhật gần nhất của agent
@@ -162,6 +163,7 @@ func (s *Server) hReport(w http.ResponseWriter, r *http.Request) {
 		}
 		m.Host = h
 	}
+	s.puMark(m.ID, in.Print, now)
 	s.upMark(m.ID, now.Unix(), in.Uptime)  // không lưu ngay: 1000 máy bật cùng lúc sẽ nghẽn; watchdog lưu mỗi phút
 	defer evAppend(s.dir, m.ID, in.Events) // chạy sau khi đã nhả s.mu
 	s.threatsIn(m, in.Threats)

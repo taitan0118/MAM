@@ -215,6 +215,11 @@ type State struct {
 	Chat       []*ChatLine `json:"chat"`
 	// Các lần bật máy [bắt đầu, kết thúc] (giây unix) theo ID máy, xem uptime.go.
 	Uptime map[string][][2]int64 `json:"uptime,omitempty"`
+	// Bộ đếm trang của máy in theo ID thiết bị: mỗi ngày một mốc [đầu ngày, số đếm đầu, số đếm cuối].
+	// Máy in chỉ trả bộ đếm TỔNG từ đầu đời nên "đã in trong ngày" phải tự tính bằng hiệu. Xem printer.go.
+	PCount map[string][][3]int64 `json:"pcount,omitempty"`
+	// Số trang in qua từng máy tính (máy in USB chia sẻ), theo ID máy. Xem printuse.go.
+	PUse map[string][]PrintUse `json:"puse,omitempty"`
 }
 
 var defaultDeviceTypes = []string{"Máy tính", "Máy in", "Máy photo", "Máy scan", "Server", "Khác"}

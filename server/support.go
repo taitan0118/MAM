@@ -373,7 +373,7 @@ func csvSafe(s string) string { // chống chèn công thức khi mở bằng Ex
 	return s
 }
 
-var exportNames = map[string]string{"requests": "Yêu cầu hỗ trợ", "alerts": "Cảnh báo", "machines": "Máy", "inventory": "Kiểm kê", "uptime": "Thời gian hoạt động", "devices": "Thiết bị mạng"}
+var exportNames = map[string]string{"requests": "Yêu cầu hỗ trợ", "alerts": "Cảnh báo", "machines": "Máy", "inventory": "Kiểm kê", "uptime": "Thời gian hoạt động", "devices": "Thiết bị mạng", "printers": "Máy in và máy photo", "printuse": "In qua máy tính"}
 var reqStatusVN = map[string]string{"new": "Mới", "working": "Đang xử lý", "done": "Đã xong"}
 
 // exportRows: gọi khi đang giữ s.mu.
@@ -538,7 +538,7 @@ func (s *Server) hExport(w http.ResponseWriter, r *http.Request, me *Account) {
 	}
 	for _, k := range kinds {
 		rows, ok := [][]string(nil), true
-		if k == "uptime" { // ?from=&to= YYYY-MM-DD (giờ máy chủ, gồm cả ngày cuối)
+		if k == "uptime" || k == "printers" || k == "printuse" { // ?from=&to= YYYY-MM-DD (giờ máy chủ, gồm cả ngày cuối)
 			f, e1 := time.ParseInLocation("2006-01-02", r.URL.Query().Get("from"), time.Local)
 			t, e2 := time.ParseInLocation("2006-01-02", r.URL.Query().Get("to"), time.Local)
 			if e1 != nil || e2 != nil || t.Before(f) || t.Sub(f) > 400*24*time.Hour {
@@ -546,7 +546,14 @@ func (s *Server) hExport(w http.ResponseWriter, r *http.Request, me *Account) {
 				jerr(w, 400, "Khoảng ngày không hợp lệ")
 				return
 			}
-			rows = s.uptimeRows(me, group, f, t.AddDate(0, 0, 1))
+			switch k {
+			case "printers":
+				rows = s.printerRows(me, group, f, t.AddDate(0, 0, 1))
+			case "printuse":
+				rows = s.puExportRows(me, group, f, t.AddDate(0, 0, 1))
+			default:
+				rows = s.uptimeRows(me, group, f, t.AddDate(0, 0, 1))
+			}
 		} else {
 			rows, ok = s.exportRows(k, group, me)
 		}

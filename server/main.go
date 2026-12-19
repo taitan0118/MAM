@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-const Version = "1.1.129"
+const Version = "1.1.130"
 
 //go:embed web
 var webFS embed.FS
@@ -73,6 +73,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("/api/policies", s.authed("", s.hPolicies))
 	mux.HandleFunc("/api/discover", s.authed("write", s.hDiscover))
 	mux.HandleFunc("/api/devices", s.authed("", s.hDevices))
+	mux.HandleFunc("/api/printers", s.authed("", s.hPrinters))
+	mux.HandleFunc("/api/printers/qua", s.authed("", s.hPrintUse))
 	mux.HandleFunc("/api/devices/check", s.authed("", s.hDeviceCheck))
 	mux.HandleFunc("/api/devices/tai-khoan", s.authed("super", s.hDeviceTK))
 	mux.HandleFunc("/api/nvr", s.authed("super", s.hNvr))
