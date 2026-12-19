@@ -30,23 +30,24 @@ import (
 )
 
 const (
-	oidModelHR  = "1.3.6.1.2.1.25.3.2.1.3.1"   // hrDeviceDescr — đúng cho cả 5 máy đã dò
-	oidModelPrt = "1.3.6.1.2.1.43.5.1.1.16.1"  // prtGeneralPrinterName — Brother trả rỗng
-	oidSysDescr = "1.3.6.1.2.1.1.1.0"          // dự phòng cuối: Brother trả tên card mạng
-	oidSysName  = "1.3.6.1.2.1.1.5.0"          // tên đặt trên máy
-	oidSysLoc   = "1.3.6.1.2.1.1.6.0"          // nơi đặt, người quản trị tự điền trên máy in
-	oidSerial   = "1.3.6.1.2.1.43.5.1.1.17.1"  //
-	oidCounter  = "1.3.6.1.2.1.43.10.2.1.4.1.1"// prtMarkerLifeCount: tổng số bản từ đầu đời
-	oidStatus   = "1.3.6.1.2.1.25.3.5.1.1.1"   // hrPrinterStatus
+	oidModelHR  = "1.3.6.1.2.1.25.3.2.1.3.1"    // hrDeviceDescr — đúng cho cả 5 máy đã dò
+	oidModelPrt = "1.3.6.1.2.1.43.5.1.1.16.1"   // prtGeneralPrinterName — Brother trả rỗng
+	oidSysDescr = "1.3.6.1.2.1.1.1.0"           // dự phòng cuối: Brother trả tên card mạng
+	oidSysName  = "1.3.6.1.2.1.1.5.0"           // tên đặt trên máy
+	oidSysLoc   = "1.3.6.1.2.1.1.6.0"           // nơi đặt, người quản trị tự điền trên máy in
+	oidSerial   = "1.3.6.1.2.1.43.5.1.1.17.1"   //
+	oidCounter  = "1.3.6.1.2.1.43.10.2.1.4.1.1" // prtMarkerLifeCount: tổng số bản từ đầu đời
+	oidStatus   = "1.3.6.1.2.1.25.3.5.1.1.1"    // hrPrinterStatus
 
-	rootSupName  = "1.3.6.1.2.1.43.11.1.1.6"  // tên vật tư
-	rootSupUnit  = "1.3.6.1.2.1.43.11.1.1.7"  // đơn vị đo
-	rootSupMax   = "1.3.6.1.2.1.43.11.1.1.8"  // mức đầy
-	rootSupLevel = "1.3.6.1.2.1.43.11.1.1.9"  // mức còn
-	rootAlertSev = "1.3.6.1.2.1.43.18.1.1.2"  // mức của lỗi
-	rootAlertMsg = "1.3.6.1.2.1.43.18.1.1.8"  // lời mô tả lỗi
+	rootSupName  = "1.3.6.1.2.1.43.11.1.1.6" // tên vật tư
+	rootSupUnit  = "1.3.6.1.2.1.43.11.1.1.7" // đơn vị đo
+	rootSupMax   = "1.3.6.1.2.1.43.11.1.1.8" // mức đầy
+	rootSupLevel = "1.3.6.1.2.1.43.11.1.1.9" // mức còn
+	rootAlertSev = "1.3.6.1.2.1.43.18.1.1.2" // mức của lỗi
+	rootAlertMsg = "1.3.6.1.2.1.43.18.1.1.8" // lời mô tả lỗi
 
 	supUnitPercent = 19 // phần trăm; các số khác là gram, số bản, tờ…
+	supUnitBan     = 7  // số bản còn in được: Brother báo trống kiểu này, ví dụ 11713/12000
 	alertCrit      = 3  // nặng: máy dừng
 	alertWarn      = 4  // cảnh báo: còn in được
 )
@@ -56,17 +57,19 @@ type PrinterSupply struct {
 	Name    string `json:"name"`
 	Percent int    `json:"percent"` // -1 = máy không cho biết phần trăm
 	Note    string `json:"note"`    // chữ thay cho số khi không có phần trăm
+	// Số bản còn in được, chỉ khi máy báo đơn vị là số bản (Brother). 0 = máy không nói.
+	ConBan int `json:"conBan,omitempty"`
 }
 
 type PrinterInfo struct {
 	Model    string          `json:"model"`
-	Name     string          `json:"name"`             // tên đặt trên máy in
-	Where    string          `json:"where,omitempty"`   // nơi đặt, nếu người quản trị có điền
+	Name     string          `json:"name"`            // tên đặt trên máy in
+	Where    string          `json:"where,omitempty"` // nơi đặt, nếu người quản trị có điền
 	Serial   string          `json:"serial,omitempty"`
-	Counter  int64           `json:"counter"`           // -1 = không đọc được
+	Counter  int64           `json:"counter"` // -1 = không đọc được
 	Status   string          `json:"status"`
 	Supplies []PrinterSupply `json:"supplies,omitempty"`
-	Alerts   []string        `json:"alerts,omitempty"`  // chỉ lỗi thật, đã bỏ "Sleep" và loại tương tự
+	Alerts   []string        `json:"alerts,omitempty"` // chỉ lỗi thật, đã bỏ "Sleep" và loại tương tự
 }
 
 // readPrinter: hỏi máy in một lượt. Lỗi trả về chỉ khi hỏi không tới được máy; máy thiếu mục nào thì
@@ -155,6 +158,9 @@ func readSupplies(ip, community string, timeout time.Duration) []PrinterSupply {
 		switch {
 		case lv >= 0 && mx > 0:
 			s.Percent = int(lv * 100 / mx)
+			if units[k] == supUnitBan {
+				s.ConBan = int(lv)
+			}
 			if units[k] != supUnitPercent && mx != 100 {
 				// Đơn vị là số bản hoặc gram: tỉ lệ vẫn đúng nhưng nói rõ nó đo bằng gì, kẻo người
 				// xem tưởng máy đo mực thật trong khi nó đang đếm số bản còn lại của cái trống.
@@ -271,25 +277,59 @@ func (s *Server) pcDaIn(id string, from, to time.Time) (ban int64, ngay int) {
 
 // pcTheoNgay: số bản in từng ngày trong khoảng, để Console vẽ cột. Ngày không đo được KHÔNG có mặt
 // trong kết quả, Console nhờ đó phân biệt "máy tắt" với "bật mà không in".
-func (s *Server) pcTheoNgay(ids []string, from, to time.Time) []map[string]interface{} {
+// dauKy: mốc đầu kỳ chứa ngày t, theo cách gộp. Tuần tính từ thứ Hai.
+func dauKy(t time.Time, gop string) time.Time {
+	switch gop {
+	case "tuan":
+		lui := (int(t.Weekday()) + 6) % 7 // Chủ nhật là 0 nên phải xoay về thứ Hai
+		return time.Date(t.Year(), t.Month(), t.Day()-lui, 0, 0, 0, 0, t.Location())
+	case "thang":
+		return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, t.Location())
+	case "nam":
+		return time.Date(t.Year(), 1, 1, 0, 0, 0, 0, t.Location())
+	}
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+}
+
+// nhanKy: chữ hiện dưới mỗi cột. Ngày thì ghi ngày/tháng cho gọn, tuần ghi cả khoảng.
+func nhanKy(t time.Time, gop string) string {
+	switch gop {
+	case "tuan":
+		return t.Format("02/01") + "–" + t.AddDate(0, 0, 6).Format("02/01")
+	case "thang":
+		return t.Format("01/2006")
+	case "nam":
+		return t.Format("2006")
+	}
+	return t.Format("02/01")
+}
+
+// pcTheoKy: số bản đã in của các máy được chọn, gộp theo ngày, tuần, tháng hay năm. Một máy tắt cả
+// ngày thì ngày đó không có mốc nên không có cột — đó là ý muốn, đừng chèn số 0 vào.
+func (s *Server) pcTheoKy(ids []string, from, to time.Time, gop string) []map[string]interface{} {
 	tong := map[int64]int64{}
+	moc := map[int64]time.Time{}
+	f, tt := dauNgay(from), to.Unix()
 	for _, id := range ids {
-		f, t := dauNgay(from), to.Unix()
 		for _, m := range s.st.PCount[id] {
-			if m[0] >= f && m[0] < t {
-				tong[m[0]] += m[2] - m[1]
+			if m[0] < f || m[0] >= tt {
+				continue
 			}
+			k := dauKy(time.Unix(m[0], 0), gop)
+			tong[k.Unix()] += m[2] - m[1]
+			moc[k.Unix()] = k
 		}
 	}
-	ngays := make([]int64, 0, len(tong))
+	keys := make([]int64, 0, len(tong))
 	for d := range tong {
-		ngays = append(ngays, d)
+		keys = append(keys, d)
 	}
-	sort.Slice(ngays, func(i, j int) bool { return ngays[i] < ngays[j] })
-	out := make([]map[string]interface{}, 0, len(ngays))
-	for _, d := range ngays {
+	sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
+	out := make([]map[string]interface{}, 0, len(keys))
+	for _, d := range keys {
 		out = append(out, map[string]interface{}{
-			"ngay": time.Unix(d, 0).Format("2006-01-02"),
+			"ngay": moc[d].Format("2006-01-02"),
+			"nhan": nhanKy(moc[d], gop),
 			"ban":  tong[d],
 		})
 	}
@@ -310,6 +350,17 @@ func (s *Server) printerView(d *NetDev, from, to time.Time) map[string]interface
 		v["prName"], v["prWhere"] = p.Name, p.Where
 		v["counter"] = p.Counter
 		v["supplies"] = p.Supplies
+		// Còn in được bao nhiêu bản: lấy mục cạn nhất trong các mục máy báo bằng số bản. Máy chỉ báo
+		// phần trăm (HP, Ricoh) thì không có số này — đừng quy từ phần trăm ra, sẽ là số bịa.
+		con := 0
+		for _, x := range p.Supplies {
+			if x.ConBan > 0 && (con == 0 || x.ConBan < con) {
+				con = x.ConBan
+			}
+		}
+		if con > 0 {
+			v["conBan"] = con
+		}
 		v["prAlerts"] = p.Alerts
 	} else {
 		// Chưa hỏi được SNMP: nói rõ là CHƯA ĐỌC ĐƯỢC chứ không phải bộ đếm bằng 0.
@@ -328,6 +379,10 @@ func (s *Server) hPrinters(w http.ResponseWriter, r *http.Request, me *Account) 
 	if err != nil {
 		jerr(w, 400, err.Error())
 		return
+	}
+	gop := q.Get("gop")
+	if gop != "tuan" && gop != "thang" && gop != "nam" {
+		gop = "ngay"
 	}
 	chon := map[string]bool{}
 	for _, id := range strings.Split(q.Get("ids"), ",") {
@@ -351,7 +406,7 @@ func (s *Server) hPrinters(w http.ResponseWriter, r *http.Request, me *Account) 
 	}
 	jok(w, map[string]interface{}{
 		"list": ds,
-		"cot":  s.pcTheoNgay(ids, from, to),
+		"cot":  s.pcTheoKy(ids, from, to, gop),
 		"from": from.Format("2006-01-02"),
 		"to":   to.AddDate(0, 0, -1).Format("2006-01-02"),
 	})
@@ -423,8 +478,6 @@ func (s *Server) printerRows(me *Account, group string, from, to time.Time) [][]
 	}
 	return rows
 }
-
-
 
 // nhomHop: thiết bị thuộc nhiều nhóm, chỉ cần MỘT nhóm nằm trong phạm vi tài khoản là thấy được.
 // Thiết bị chưa phân nhóm thì hỏi inG với chuỗi rỗng, đúng như chỗ khác trong MAM.

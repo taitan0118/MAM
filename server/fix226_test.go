@@ -66,7 +66,7 @@ func TestConsoleCoTabMayIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := string(app)
-	for _, can := range []string{"devAsk(p, prnNhom(list))", "VIEWS.printers", "['printers', 'Máy in & máy photo']", "['printer', 'Máy in & máy photo']", "/api/printers", "/api/export/printers.xlsx"} {
+	for _, can := range []string{"devAsk(d, prnNhom(list))", "prnChiTiet(p, list)", "VIEWS.printers", "searchBox('prnq'", "Tất cả các hãng", "route.view === 'printers') render(true)", "&gop=", "['printers', 'Máy in & máy photo']", "['printer', 'Máy in & máy photo']", "/api/printers", "/api/export/printers.xlsx"} {
 		if !strings.Contains(a, can) {
 			t.Errorf("app.js thiếu %q", can)
 		}
@@ -111,5 +111,42 @@ func TestKhaiMayInDuocNhan(t *testing.T) {
 	}
 	if len(devPorts["printer"]) == 0 {
 		t.Fatal("devPorts thiếu cổng cho máy in")
+	}
+}
+
+// Biểu đồ gộp theo tuần/tháng/năm. dauKy phải cắt đúng mốc, nhất là tuần: Chủ nhật trong Go là 0 nên
+// quy về thứ Hai dễ lệch một ngày.
+func TestGopKyDungMoc(t *testing.T) {
+	// 2026-12-19 là thứ Bảy; tuần của nó bắt đầu thứ Hai 2026-12-14.
+	d := time.Date(2026, 12, 19, 15, 30, 0, 0, time.Local)
+	cn := time.Date(2026, 12, 20, 1, 0, 0, 0, time.Local) // Chủ nhật, vẫn cùng tuần đó
+	for _, c := range []struct {
+		t    time.Time
+		gop  string
+		muon string
+	}{
+		{d, "ngay", "2026-12-19"},
+		{d, "tuan", "2026-12-14"},
+		{cn, "tuan", "2026-12-14"},
+		{d, "thang", "2026-12-01"},
+		{d, "nam", "2026-01-01"},
+	} {
+		if got := dauKy(c.t, c.gop).Format("2006-01-02"); got != c.muon {
+			t.Errorf("dauKy(%s, %q) = %s, muốn %s", c.t.Format("2006-01-02"), c.gop, got, c.muon)
+		}
+	}
+	if n := nhanKy(dauKy(d, "tuan"), "tuan"); n != "14/12–20/12" {
+		t.Errorf("nhãn tuần = %q", n)
+	}
+}
+
+// Số bản còn in được chỉ lấy từ mục máy báo bằng đơn vị "số bản" (Brother báo trống kiểu đó). Máy chỉ
+// báo phần trăm thì KHÔNG được suy ra số bản — mỗi máy một định mức, suy ra là bịa số.
+func TestChiLaySoBanKhiMayBaoBangSoBan(t *testing.T) {
+	if supUnitBan != 7 {
+		t.Fatalf("đơn vị số bản của RFC 3805 là 7, đang là %d", supUnitBan)
+	}
+	if supUnitPercent == supUnitBan {
+		t.Fatal("hai đơn vị không được trùng")
 	}
 }
