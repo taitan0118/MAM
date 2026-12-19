@@ -209,7 +209,7 @@ func themNhom(d *NetDev, g []string) bool {
 	return true
 }
 
-var devKinds = map[string]bool{"camera": true, "attend": true, "switch": true, "router": true, "led": true, "wifi": true, "other": true}
+var devKinds = map[string]bool{"camera": true, "attend": true, "switch": true, "router": true, "led": true, "wifi": true, "printer": true, "other": true}
 
 // devPorts: cổng thử theo loại. Cổng riêng của thiết bị để trước nên ít nhầm với máy khác chiếm IP.
 var devPorts = map[string][]int{
@@ -643,6 +643,7 @@ func (s *Server) hDevices(w http.ResponseWriter, r *http.Request, me *Account) {
 				d.Name, d.IP, d.Kind, d.Groups, d.Port = in.Name, in.IP, in.Kind, in.Groups, in.Port
 				d.Group = ""
 				d.Path, d.User = in.Path, in.User
+				d.Community = in.Community
 				if in.Pass != "" { // để trống = giữ mật khẩu cũ
 					d.Pass = in.Pass
 				}
@@ -662,7 +663,7 @@ func (s *Server) hDevices(w http.ResponseWriter, r *http.Request, me *Account) {
 			jerr(w, 400, "Tối đa 5000 thiết bị mạng")
 			return
 		}
-		d := &NetDev{ID: rid(5), Name: in.Name, IP: in.IP, Kind: in.Kind, Groups: in.Groups, Port: in.Port, Path: in.Path, User: in.User, Pass: in.Pass}
+		d := &NetDev{ID: rid(5), Name: in.Name, IP: in.IP, Kind: in.Kind, Groups: in.Groups, Port: in.Port, Path: in.Path, User: in.User, Pass: in.Pass, Community: in.Community}
 		s.st.Devices = append(s.st.Devices, d)
 		s.save()
 		s.mu.Unlock()

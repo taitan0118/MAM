@@ -98,3 +98,18 @@ func TestConsoleCoTabMayIn(t *testing.T) {
 		}
 	}
 }
+
+// Khai máy in qua API phải được nhận. 1.1.130 lần build đầu quên "printer" trong devKinds nên
+// mọi lệnh khai máy in đều bị trả về "Chọn loại thiết bị" — tab máy in vĩnh viễn trống mà không ai
+// hiểu vì sao. Test đọc đúng cái bảng đó: thêm loại thiết bị mới thì nhớ cả bốn chỗ (devKinds,
+// devPorts, DEVK bên app.js, devscan.go).
+func TestKhaiMayInDuocNhan(t *testing.T) {
+	for _, k := range []string{"printer", "camera", "switch", "other"} {
+		if !devKinds[k] {
+			t.Fatalf("devKinds thiếu %q nên API từ chối khai loại thiết bị này", k)
+		}
+	}
+	if len(devPorts["printer"]) == 0 {
+		t.Fatal("devPorts thiếu cổng cho máy in")
+	}
+}

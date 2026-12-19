@@ -2512,7 +2512,7 @@ VIEWS.printers = async v => {
     cot.length
       ? el('div', { style: 'display:flex;align-items:flex-end;gap:4px;height:168px;padding-top:8px' }, cot.map(c =>
           el('div', { title: c.ngay + ': ' + prnSo(c.ban) + ' ' + t('bản'),
-            style: 'flex:1;min-width:3px;border-radius:4px 4px 0 0;background:var(--accent);height:' + Math.max(2, Math.round(c.ban / max * 100)) + '%' })))
+            style: 'flex:1;min-width:3px;max-width:56px;border-radius:4px 4px 0 0;background:var(--accent);height:' + Math.max(2, Math.round(c.ban / max * 100)) + '%' })))
       : el('div', { class: 'empty' }, t('Chưa ngày nào đo được bộ đếm trong khoảng này')))));
 
   const loi = [];
