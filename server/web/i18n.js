@@ -3,6 +3,12 @@
 (function () {
 'use strict';
 var EN = {
+"Chưa có máy in nào — bấm Quét tìm máy in ở trên, hoặc bỏ bớt ô tìm kiếm nếu đang lọc.": "No printer yet — press Scan for printers above, or clear the search box if a filter is on.",
+"Hiện cả máy tính và thiết bị đã khai": "Also show PCs and devices already registered",
+"Hiện cả thiết bị khác và thứ đã khai": "Also show other devices and ones already registered",
+"Quét tìm máy in và máy photo": "Scan for printers and copiers",
+"Dò cả mạng công ty tìm máy in, máy photo chưa khai": "Probe the whole company network for printers and copiers not yet registered",
+"Quét tìm máy in": "Scan for printers",
 "Số liệu tự làm mới mỗi 4 giây; bộ đếm thì server hỏi lại máy in mỗi phút nên in xong khoảng một phút sau là thấy.": "The page refreshes every 4 seconds; the server re-reads each printer once a minute, so a new job shows up about a minute after it prints.",
 "bộ đếm là tổng số bản từ đầu đời máy; bấm tên máy in để xem chi tiết và đổi tên": "the counter is the lifetime total; click a printer name for details and to rename it",
 "Theo năm": "By year",
@@ -1527,6 +1533,12 @@ var EN = {
 "Sửa tên, nhóm, IP của máy in này": "Edit this printer name, group or IP",
 };
 var ZH = {
+"Chưa có máy in nào — bấm Quét tìm máy in ở trên, hoặc bỏ bớt ô tìm kiếm nếu đang lọc.": "尚无打印机 — 请点击上方的扫描查找打印机，若设有筛选请清空搜索框。",
+"Hiện cả máy tính và thiết bị đã khai": "同时显示电脑和已登记的设备",
+"Hiện cả thiết bị khác và thứ đã khai": "同时显示其他设备和已登记的设备",
+"Quét tìm máy in và máy photo": "扫描查找打印机与复印机",
+"Dò cả mạng công ty tìm máy in, máy photo chưa khai": "扫描整个公司网络，查找尚未登记的打印机和复印机",
+"Quét tìm máy in": "扫描查找打印机",
 "Số liệu tự làm mới mỗi 4 giây; bộ đếm thì server hỏi lại máy in mỗi phút nên in xong khoảng một phút sau là thấy.": "页面每 4 秒刷新一次；服务器每分钟重新读取打印机，因此打印后约一分钟可见。",
 "bộ đếm là tổng số bản từ đầu đời máy; bấm tên máy in để xem chi tiết và đổi tên": "计数器为整机寿命总量；点击打印机名称可查看详情并改名",
 "Theo năm": "按年",

@@ -1928,12 +1928,14 @@ async function devChiTiet(d) {
 // Quét dải mạng tìm thiết bị chưa khai. Không tự thêm: người dùng tick cái nào mới thêm cái đó.
 // Quét chạy nền ở server (vài VLAN mất vài phút, dài hơn mức server cho phép một phản hồi), nên
 // ở đây hỏi tiến độ mỗi 2 giây.
-async function devScan(grps) {
+// chiMayIn: mở từ tab Máy in — điền sẵn hết mạng công ty (máy in nằm rải khắp các dải, gợi ý theo
+// dải có agent là bỏ sót), chỉ hiện máy in và tick sẵn giúp.
+async function devScan(grps, chiMayIn) {
   let sg = { suggest: [] };
   try { sg = await api('GET', '/api/devices/scan'); } catch (e) { }
   const goiY = (sg.suggest || []).join(', ');
   const cidr = el('textarea', { class: 'input', rows: '2', style: 'resize:vertical;font-family:ui-monospace,monospace;font-size:12.5px', placeholder: t('mỗi dải một dòng hoặc cách nhau bằng dấu phẩy') });
-  cidr.value = devScan.cidr || goiY;
+  cidr.value = devScan.cidr || (chiMayIn && (sg.all || []).length ? sg.all.join(', ') : goiY);
   const btnGoiY = el('button', { class: 'btn', style: 'padding:5px 11px;font-size:12.5px', onclick: () => { cidr.value = goiY; } }, 'Lấy tất cả dải đang có máy');
   const btnHet = !(sg.all || []).length ? null : el('button', { class: 'btn', style: 'padding:5px 11px;font-size:12.5px', onclick: () => { cidr.value = sg.all.join(', '); } }, 'Quét hết mạng công ty');
   const gr = el('input', { class: 'input', list: 'devgrps2', placeholder: t('đặt chung cho các thiết bị thêm lần này') });
@@ -1942,12 +1944,13 @@ async function devScan(grps) {
   const box = el('div', { style: 'margin-top:8px' });
   const err = el('div', { style: 'color:var(--crit);font-size:12.5px;min-height:16px' });
   const picks = new Map(); // ip -> { kind, name }
+  const daTick = new Set(); // IP đã tự tick một lần, khỏi tick lại sau mỗi lượt vẽ
   const btnAdd = el('button', { class: 'btn primary', disabled: true }, 'Thêm các thiết bị đã chọn');
   const btnScan = el('button', { class: 'btn primary', onclick: quet }, 'Quét');
   let timer = null, veSo = -1, ketQua = [];
   // Giấu máy tính, máy in và thứ đã khai rồi — chỉ còn thứ đại ca có thể thêm. Vẫn xem được nếu cần.
   // Máy in KHÔNG giấu nữa: từ 1.1.130 nó là thứ theo dõi được (bộ đếm, mực), phải khai vào mới theo dõi.
-  const boQua = f => f.kind === 'pc' || !!f.taken;
+  const boQua = f => f.kind === 'pc' || !!f.taken || (chiMayIn && f.kind !== 'printer');
   const cbHet = el('input', { type: 'checkbox', onchange: () => { ve(); } });
   const cbTatCa = el('input', { type: 'checkbox', onchange: e => { chonTatCa(e.target.checked); } });
   const dem = () => { btnAdd.disabled = !picks.size; btnAdd.textContent = picks.size ? t('Thêm {0} thiết bị', picks.size) : t('Thêm các thiết bị đã chọn'); };
@@ -1969,6 +1972,9 @@ async function devScan(grps) {
     box.innerHTML = '';
     const dong = f => {
       const dungDuoc = !f.taken && !boQua(f);
+      // mở từ tab Máy in thì tick sẵn, nhưng chỉ lần đầu gặp IP đó — bảng vẽ lại mỗi 2 giây, tick
+      // lại cái người ta vừa bỏ tick thì không bỏ được cái nào.
+      if (chiMayIn && dungDuoc && !daTick.has(f.ip)) { daTick.add(f.ip); picks.set(f.ip, { kind: f.kind, name: t(devKind(f.kind)) + ' ' + f.ip }); }
       const cu = picks.get(f.ip);
       const ten = input('', 'text', cu ? cu.name : t(devKind(f.kind)) + ' ' + f.ip);
       ten.style.cssText = 'padding:4px 8px;font-size:12.5px';
@@ -2014,11 +2020,11 @@ async function devScan(grps) {
       timer = setInterval(hoi, 2000);
     } catch (e) { err.textContent = trErr(e.message); btnScan.disabled = false; btnScan.textContent = t('Quét'); }
   }
-  const close = modal(t('Quét mạng tìm thiết bị'), el('div', {}, dl,
+  const close = modal(t(chiMayIn ? 'Quét tìm máy in và máy photo' : 'Quét mạng tìm thiết bị'), el('div', {}, dl,
     field('Các dải mạng nội bộ cần quét (tối đa 200 dải, mỗi dải 256 địa chỉ)', cidr, 'Nhận mọi dải nội bộ: 10.x, 172.16–31.x, 192.168.x. Gõ nhiều dải liền nhau bằng dấu gạch: 172.20.5-200.0/24 là quét từ 172.20.5.x tới 172.20.200.x. Quét cả trăm dải mất vài phút và làm mạng bận, nên chỉ quét dải thật sự có thiết bị.'),
     el('div', { class: 'filters' }, btnGoiY, btnHet, el('div', { style: 'flex:1' }), btnScan),
     el('div', { class: 'filters', style: 'margin-top:10px' }, field('Nhóm cho các thiết bị thêm lần này', gr), btnAdd,
-      el('label', { style: 'display:flex;gap:7px;align-items:center;font-size:12.5px;color:var(--muted)' }, cbHet, t('Hiện cả máy tính, máy in và thiết bị đã khai'))),
+      el('label', { style: 'display:flex;gap:7px;align-items:center;font-size:12.5px;color:var(--muted)' }, cbHet, t(chiMayIn ? 'Hiện cả thiết bị khác và thứ đã khai' : 'Hiện cả máy tính và thiết bị đã khai'))),
     tiendo, box, err,
     infoNote('Máy tính đã cài agent và thiết bị đã khai vẫn hiện nhưng không tick được, khỏi thêm trùng. Loại chỉ là đoán theo cổng mở và hãng của card mạng — tick xong đại ca sửa lại tên và loại cho đúng.'),
     infoNote('Server phải vào được VLAN đó thì mới quét được. VLAN nào bị router chặn sẽ ra 0 thiết bị dù camera vẫn sống — và thiết bị ở VLAN đó cũng không theo dõi được, phải mở đường cho máy chủ MAM trước.')),
@@ -2535,6 +2541,7 @@ VIEWS.printers = async v => {
       el('button', { class: PRN.ky === k ? 'on' : '', onclick: () => { PRN.ky = k; [PRN.from, PRN.to] = prnKy(k); render(); } }, l))),
     rangePicker(PRN.from, PRN.to, (f, tt) => { PRN.ky = ''; PRN.from = f; PRN.to = tt; render(); }, { max: prnISO(new Date()), clearable: false }),
     el('div', { style: 'flex:1' }),
+    isSuper() ? el('button', { class: 'btn primary', title: t('Dò cả mạng công ty tìm máy in, máy photo chưa khai'), onclick: () => devScan(prnNhom(list), true) }, 'Quét tìm máy in') : null,
     canWrite() ? lai : null,
     el('a', { class: 'btn', href: '/api/export/printers.xlsx' + xq }, 'Xuất Excel'),
     el('a', { class: 'btn', href: '/api/export/printers.csv' + xq }, 'Xuất CSV')));
@@ -2568,7 +2575,7 @@ VIEWS.printers = async v => {
   v.append(el('div', { style: 'margin-top:10px' }, card('Máy in & máy photo',
     'bộ đếm là tổng số bản từ đầu đời máy; bấm tên máy in để xem chi tiết và đổi tên',
     table([{ t: ' ', cls: '' }, 'Máy', 'Model', 'IP', { t: 'Bộ đếm', cls: 'r' }, { t: 'Đã in (kỳ)', cls: 'r' }, { t: 'Còn in được', cls: 'r' }, 'Mực', 'Tình trạng'], rows,
-      'Không có máy in nào khớp — bỏ bớt ô tìm kiếm, hoặc vào Thiết bị mạng bấm Quét mạng để khai thêm.'))));
+      'Chưa có máy in nào — bấm Quét tìm máy in ở trên, hoặc bỏ bớt ô tìm kiếm nếu đang lọc.'))));
 
   v.append(el('div', { style: 'margin-top:12px' }, card('Số bản đã in',
     (PRN.chon.size ? t('{0} máy đang chọn', PRN.chon.size) : t('tất cả máy in')) + ' · ' + r.from + ' → ' + r.to,

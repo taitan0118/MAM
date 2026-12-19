@@ -66,7 +66,7 @@ func TestConsoleCoTabMayIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := string(app)
-	for _, can := range []string{"devAsk(d, prnNhom(list))", "prnChiTiet(p, list)", "VIEWS.printers", "searchBox('prnq'", "Tất cả các hãng", "route.view === 'printers') render(true)", "&gop=", "['printers', 'Máy in & máy photo']", "['printer', 'Máy in & máy photo']", "/api/printers", "/api/export/printers.xlsx"} {
+	for _, can := range []string{"devAsk(d, prnNhom(list))", "prnChiTiet(p, list)", "devScan(prnNhom(list), true)", "async function devScan(grps, chiMayIn)", "VIEWS.printers", "searchBox('prnq'", "Tất cả các hãng", "route.view === 'printers') render(true)", "&gop=", "['printers', 'Máy in & máy photo']", "['printer', 'Máy in & máy photo']", "/api/printers", "/api/export/printers.xlsx"} {
 		if !strings.Contains(a, can) {
 			t.Errorf("app.js thiếu %q", can)
 		}
