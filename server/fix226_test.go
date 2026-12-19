@@ -66,7 +66,7 @@ func TestConsoleCoTabMayIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := string(app)
-	for _, can := range []string{"devAsk(d, prnNhom(list))", "prnChiTiet(p, list)", "devScan(prnNhom(list), true)", "async function devScan(grps, chiMayIn)", "VIEWS.printers", "searchBox('prnq'", "Tất cả các hãng", "route.view === 'printers') render(true)", "&gop=", "['printers', 'Máy in & máy photo']", "['printer', 'Máy in & máy photo']", "/api/printers", "/api/export/printers.xlsx"} {
+	for _, can := range []string{"devAsk(d, prnNhom(list))", "prnChiTiet(p, list)", "devScan(prnNhom(list), true)", "async function devScan(grps, chiMayIn)", "dem(); // picks vừa đổi ngoài onchange", "VIEWS.printers", "searchBox('prnq'", "Tất cả các hãng", "route.view === 'printers') render(true)", "&gop=", "['printers', 'Máy in & máy photo']", "['printer', 'Máy in & máy photo']", "/api/printers", "/api/export/printers.xlsx"} {
 		if !strings.Contains(a, can) {
 			t.Errorf("app.js thiếu %q", can)
 		}
@@ -148,5 +148,23 @@ func TestChiLaySoBanKhiMayBaoBangSoBan(t *testing.T) {
 	}
 	if supUnitPercent == supUnitBan {
 		t.Fatal("hai đơn vị không được trùng")
+	}
+}
+
+// Quét từ tab Máy in chỉ dò 3 cổng máy in thay vì 21 cổng. Nếu ai thêm cổng vào danh sách rút gọn này
+// thì lượt quét chậm lại đúng bấy nhiêu lần — 512 dải là hơn 130 nghìn địa chỉ.
+func TestQuetMayInChiDoCongMayIn(t *testing.T) {
+	if len(scanPrinterPorts) != 3 {
+		t.Fatalf("scanPrinterPorts phải đúng 3 cổng, đang có %d: %v", len(scanPrinterPorts), scanPrinterPorts)
+	}
+	for _, p := range scanPrinterPorts {
+		if p != 9100 && p != 515 && p != 631 {
+			t.Fatalf("cổng %d không phải cổng máy in", p)
+		}
+	}
+	// chỉ mấy cổng đó mở thì phải đoán ra máy in, không được rơi vào loại khác
+	k, _ := guessDevKind(scanPrinterPorts, false, false)
+	if k != "printer" {
+		t.Fatalf("đoán ra %q chứ không phải printer", k)
 	}
 }

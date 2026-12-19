@@ -34,6 +34,10 @@ var scanAllPorts = []int{
 	135, 445, 3389, // máy tính Windows
 }
 
+// Khi chỉ đi tìm máy in: dò 3 cổng thay vì 21, nhanh gần gấp bảy. Thứ gì không mở cổng in thì bỏ
+// qua luôn, khỏi đoán loại.
+var scanPrinterPorts = []int{9100, 515, 631}
+
 const (
 	// 1024 dải = 4 lớp /16, đủ cho công ty dùng nhiều lớp mạng (172.20.x, 172.24.x, 192.168.x…).
 	// Mỗi 256 dải mất khoảng 9 phút nên quét hết 1024 dải là gần nửa tiếng; chạy nền nên không sao.
@@ -56,16 +60,17 @@ type scanHit struct {
 
 // scanJob: tình trạng lượt quét đang chạy. Chỉ ở RAM, mất khi khởi động lại server.
 type scanJob struct {
-	Running bool      `json:"running"`
-	Nets    []string  `json:"nets"`    // các dải sẽ quét
-	Done    int       `json:"done"`    // số dải đã quét xong
-	Now     string    `json:"now"`     // dải đang quét
-	Scanned int       `json:"scanned"` // số địa chỉ đã dò
-	Found   []scanHit `json:"found"`
-	Total   int       `json:"total"` // tổng số đã thấy (Found có thể chỉ là phần mới, xem ?since=)
-	Err     string    `json:"err"`
-	By      string    `json:"by"`
-	At      time.Time `json:"at"`
+	Running  bool      `json:"running"`
+	ChiMayIn bool      `json:"chiMayIn"` // lượt quét mở từ tab Máy in: chỉ dò cổng máy in cho nhanh
+	Nets     []string  `json:"nets"`     // các dải sẽ quét
+	Done     int       `json:"done"`     // số dải đã quét xong
+	Now      string    `json:"now"`      // dải đang quét
+	Scanned  int       `json:"scanned"`  // số địa chỉ đã dò
+	Found    []scanHit `json:"found"`
+	Total    int       `json:"total"` // tổng số đã thấy (Found có thể chỉ là phần mới, xem ?since=)
+	Err      string    `json:"err"`
+	By       string    `json:"by"`
+	At       time.Time `json:"at"`
 }
 
 // ouiVendor: 3 byte đầu của MAC → hãng. Bảng ngắn, chỉ các hãng hay gặp ở văn phòng Việt Nam; hãng lạ
@@ -363,7 +368,10 @@ func (s *Server) hDeviceScan(w http.ResponseWriter, r *http.Request, me *Account
 		jok(w, out)
 		return
 	}
-	var in struct{ CIDR string }
+	var in struct {
+		CIDR     string
+		ChiMayIn bool
+	}
 	if r.Method != "POST" || readJSON(r, &in) != nil {
 		jerr(w, 400, "Dữ liệu không hợp lệ")
 		return
@@ -383,7 +391,7 @@ func (s *Server) hDeviceScan(w http.ResponseWriter, r *http.Request, me *Account
 	for i, n := range nets {
 		names[i] = n.String()
 	}
-	j := &scanJob{Running: true, Nets: names, Found: []scanHit{}, By: me.User, At: time.Now()}
+	j := &scanJob{Running: true, Nets: names, Found: []scanHit{}, By: me.User, At: time.Now(), ChiMayIn: in.ChiMayIn}
 	s.scan = j
 	s.scanMu.Unlock()
 	s.auditBy(me, r, "Thiết bị mạng", "Quét "+itoa(len(names))+" dải: "+clip(strings.Join(names, ", "), 200), "—", false)
@@ -434,7 +442,11 @@ func (s *Server) runScan(j *scanJob, nets []*net.IPNet) {
 			defer banPanic("quét một dải")
 			defer wg.Done()
 			defer func() { <-netSem }()
-			hits, scanned := scanSubnet(ctx, n, taken, sem)
+			ports := scanAllPorts
+			if j.ChiMayIn {
+				ports = scanPrinterPorts
+			}
+			hits, scanned := scanSubnet(ctx, n, taken, sem, ports)
 			s.scanMu.Lock()
 			// chỉ nối thêm, không sắp lại: Console lấy kết quả theo vị trí (?since=) nên thứ tự phải
 			// giữ nguyên; sắp xếp để Console tự làm lúc vẽ.
@@ -453,7 +465,7 @@ func (s *Server) runScan(j *scanJob, nets []*net.IPNet) {
 }
 
 // scanSubnet dò hết một dải /24, trả các địa chỉ có trả lời và số địa chỉ đã dò.
-func scanSubnet(ctx context.Context, n *net.IPNet, taken map[string]string, sem chan struct{}) ([]scanHit, int) {
+func scanSubnet(ctx context.Context, n *net.IPNet, taken map[string]string, sem chan struct{}, ports []int) ([]scanHit, int) {
 	ones, _ := n.Mask.Size()
 	base := n.IP.To4()
 	var ips []net.IP
@@ -479,7 +491,7 @@ func scanSubnet(ctx context.Context, n *net.IPNet, taken map[string]string, sem 
 			// lặng thì bỏ qua — nhưng thiết bị chỉ mở cổng lạ (đầu ghi 37777, bảng LED, switch chỉ có
 			// telnet) bị sót hẳn. Thà chậm thêm vài phút còn hơn đếm thiếu.
 			var open []int
-			for _, p := range scanAllPorts {
+			for _, p := range ports {
 				if ctx.Err() != nil {
 					return
 				}

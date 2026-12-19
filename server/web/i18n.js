@@ -3,6 +3,7 @@
 (function () {
 'use strict';
 var EN = {
+"Các dải mạng cần tìm máy in (tối đa 200 dải, mỗi dải 256 địa chỉ)": "Network ranges to search for printers (up to 200 ranges, 256 addresses each)",
 "Chưa có máy in nào — bấm Quét tìm máy in ở trên, hoặc bỏ bớt ô tìm kiếm nếu đang lọc.": "No printer yet — press Scan for printers above, or clear the search box if a filter is on.",
 "Hiện cả máy tính và thiết bị đã khai": "Also show PCs and devices already registered",
 "Hiện cả thiết bị khác và thứ đã khai": "Also show other devices and ones already registered",
@@ -1533,6 +1534,7 @@ var EN = {
 "Sửa tên, nhóm, IP của máy in này": "Edit this printer name, group or IP",
 };
 var ZH = {
+"Các dải mạng cần tìm máy in (tối đa 200 dải, mỗi dải 256 địa chỉ)": "需要查找打印机的网段（最多 200 个网段，每段 256 个地址）",
 "Chưa có máy in nào — bấm Quét tìm máy in ở trên, hoặc bỏ bớt ô tìm kiếm nếu đang lọc.": "尚无打印机 — 请点击上方的扫描查找打印机，若设有筛选请清空搜索框。",
 "Hiện cả máy tính và thiết bị đã khai": "同时显示电脑和已登记的设备",
 "Hiện cả thiết bị khác và thứ đã khai": "同时显示其他设备和已登记的设备",
