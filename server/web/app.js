@@ -2423,7 +2423,7 @@ VIEWS.uptime = async v => {
 // Bộ đếm máy in trả về là TỔNG từ đầu đời, nên cột "đã in (kỳ)" là hiệu hai mốc server tự ghi mỗi ngày.
 // Ngày nào máy tắt thì không có mốc: chỗ đó hiện dấu gạch chứ KHÔNG hiện 0 — không đo được và in 0 bản
 // là hai chuyện khác nhau.
-const PRN = { chon: new Set(), ky: '', from: '', to: '', q: '', hang: '', gop: 'ngay' };
+const PRN = { chon: new Set(), ky: '', from: '', to: '', q: '', hang: '', nhom: '', gop: 'ngay' };
 const prnISO = d => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 6e4); return z.toISOString().slice(0, 10); };
 const prnKy = k => {
   const n = new Date();
@@ -2440,7 +2440,7 @@ const prnHang = m => (m || '').trim().split(/\s+/)[0] || '';
 // Trống còn in được bao nhiêu bản. Chỉ máy nào báo đơn vị "số bản" mới có (Brother); máy chỉ báo phần
 // trăm thì để trống, KHÔNG quy phần trăm ra số bản vì mỗi máy một định mức.
 const prnConMau = n => n < 500 ? 'var(--crit)' : n < 2000 ? 'var(--warn)' : 'var(--good)';
-const prnCon = p => p.conBan
+const prnCon = p => p.conBan >= 0
   ? el('span', { style: 'color:' + prnConMau(p.conBan) + ';font-weight:600' }, prnSo(p.conBan))
   : el('span', { style: 'color:var(--faint)', title: t('Máy này chỉ báo phần trăm, không báo số bản còn in được') }, '—');
 
@@ -2456,7 +2456,7 @@ const prnMuc = p => {
       s.percent >= 0 ? el('span', { style: 'width:54px;height:6px;border-radius:999px;background:var(--surface-3);overflow:hidden;flex:none' },
         el('i', { style: 'display:block;height:100%;border-radius:999px;width:' + s.percent + '%;background:' + mau })) : null,
       el('span', { style: 'color:' + mau, title: s.note || '' }, s.percent >= 0 ? s.percent + '%' : t(s.note || '')),
-      s.conBan ? el('span', { style: 'color:var(--faint)' }, t('còn {0} bản', prnSo(s.conBan))) : null);
+      s.conBan >= 0 ? el('span', { style: 'color:var(--faint)' }, t('còn {0} bản', prnSo(s.conBan))) : null);
   }));
 };
 const prnTT = p => !p.done ? pill('', 'Chưa kiểm')
@@ -2477,6 +2477,74 @@ const prnBieuDo = cot => {
       el('span', { style: 'font-size:10.5px;color:var(--faint);white-space:nowrap' }, c.nhan || c.ngay))));
 };
 
+// Hình máy in vẽ sẵn, dùng khi model chưa ai tải ảnh thật lên.
+const svgMayIn = px => '<svg width="' + px + '" height="' + px + '" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V7h20v11"/><rect x="6" y="18" width="36" height="15" rx="2"/><path d="M14 27h20v14H14z" fill="var(--surface)"/><path d="M18 32h12M18 36h8"/><circle cx="36" cy="23" r="1.6" fill="currentColor" stroke="none"/></svg>';
+
+// Ô đầu bảng: ảnh model thay cho ô tick. Bấm vào là chọn / bỏ chọn — ảnh phải gánh luôn việc của ô
+// tick, không thì mất cách lọc thống kê theo máy.
+const prnOTick = (p, on) => {
+  const b = el('button', { class: 'prn-pick' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false',
+    title: t(on ? 'Bỏ chọn máy này' : 'Chọn máy này để lọc thống kê'), 'aria-label': t('Chọn {0}', p.name),
+    onclick: () => { on ? PRN.chon.delete(p.id) : PRN.chon.add(p.id); render(); } });
+  if (p.mav > 0) b.append(el('img', { src: '/api/avatar/p/' + p.mid + '?v=' + p.mav, alt: '' }));
+  else b.innerHTML = svgMayIn(34);
+  return b;
+};
+
+// Ô ảnh bên phải khung chi tiết. Ảnh lưu theo MODEL chứ không theo từng máy: tải một lần là cả chục
+// máy cùng model đều có ảnh. Chưa ai tải thì vẽ hình máy in cho cân khung.
+const prnAnh = d => {
+  const khung = el('div', { style: 'width:150px;height:150px;display:flex;align-items:center;justify-content:center;color:var(--faint);line-height:0' });
+  const ve = mav => {
+    if (mav > 0) {
+      const im = el('img', { src: '/api/avatar/p/' + d.mid + '?v=' + mav, alt: '', title: t('Bấm để xem lớn'),
+        style: 'max-width:100%;max-height:100%;border-radius:8px;cursor:zoom-in', onclick: () => xemAnh('/api/avatar/p/' + d.mid + '?v=' + mav, d.model || '') });
+      khung.replaceChildren(im);
+    } else {
+      khung.innerHTML = svgMayIn(118);
+    }
+  };
+  ve(d.mav || 0);
+  const o = el('div', { style: 'width:190px;flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)' },
+    khung, el('div', { style: 'font-size:12px;color:var(--muted);text-align:center;word-break:break-word' }, d.model || t('Chưa đọc được model')));
+  if (isSuper() && d.mid) o.append(el('button', { class: 'btn', style: 'font-size:12px;padding:3px 10px',
+    title: t('Ảnh dùng chung cho mọi máy cùng model này'),
+    onclick: () => pickImage(async b => {
+      try {
+        const r = await fetch('/api/avatar/p/' + d.mid, { method: 'POST', headers: { 'X-MAM': '1' }, body: b });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'Lỗi');
+        ve(j.av); toast(t('Đã đổi ảnh model'));
+      } catch (e) { fail(e); }
+    }) }, d.mav ? 'Đổi ảnh' : 'Tải ảnh lên'));
+  return o;
+};
+
+// Gửi một trang thử thật vào cổng in 9100. Tốn một tờ giấy nên phải hỏi trước; máy in NHÃN (SATO,
+// Zebra…) nói ngôn ngữ riêng, gửi chữ thường vào là nó nhả ra mấy con tem rác — nói rõ trong lời hỏi.
+function prnInThu(d) {
+  confirmBox(t('In thử máy này?'), t('MAM sẽ gửi một trang chữ thật vào {0}. Máy in nhãn (SATO, Zebra…) dùng ngôn ngữ riêng nên có thể nhả ra tem rác.', d.ip), t('In thử'), false, async () => {
+    try { await api('POST', '/api/printers/' + d.id + '/test', {}); toast(t('Đã gửi trang thử — ra kiểm máy in xem có giấy chưa')); } catch (e) { fail(e); }
+  });
+}
+
+// Lịch sử lỗi của một máy in. Chỉ ghi từ lúc nâng lên 1.1.134, trước đó MAM không lưu lỗi máy in.
+function prnLichSuLoi(id) {
+  const o = el('div', { style: 'margin-top:14px' }, el('div', { style: 'font-weight:600;margin-bottom:4px' }, t('Lịch sử lỗi của máy này')),
+    el('div', { class: 'empty' }, t('Đang đọc…')));
+  api('GET', '/api/printers/' + id + '/loi').then(r => {
+    const l = r.log || [];
+    o.replaceChildren(el('div', { style: 'font-weight:600;margin-bottom:4px' }, t('Lịch sử lỗi của máy này')),
+      l.length ? table([{ t: 'Lúc', cls: '' }, 'Lỗi'], l.map(e => el('tr', {},
+        el('td', { class: 'mono', style: 'white-space:nowrap' }, fmtDT(e.at)),
+        el('td', {}, (e.loi || []).length
+          ? el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, e.loi.map(a => pill(a.indexOf('Nặng') === 0 ? 'crit' : 'warn', a)))
+          : el('span', { style: 'color:var(--good)' }, t('Hết lỗi'))))), '')
+        : el('div', { class: 'empty' }, t('Chưa ghi được lần đổi lỗi nào — MAM chỉ ghi từ lúc nâng bản này.')));
+  }).catch(() => o.replaceChildren(el('div', { class: 'empty' }, t('Không đọc được lịch sử lỗi'))));
+  return o;
+}
+
 // Chi tiết một máy in: số liệu máy đó, mực, lỗi và biểu đồ riêng của nó trong khoảng đang xem.
 async function prnChiTiet(p, list) {
   const than = el('div', {}, el('div', { class: 'empty' }, t('Đang đọc…')));
@@ -2491,46 +2559,72 @@ async function prnChiTiet(p, list) {
   // replaceChildren KHÔNG bỏ qua null như el(), để lọt là nó in ra chữ 'null' giữa trang
   than.replaceChildren(...[
     el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px' }, prnTT(d),
-      isSuper() ? el('button', { class: 'btn', onclick: () => devAsk(d, prnNhom(list)) }, t('Đổi tên, nhóm, IP')) : null),
-    dong('Model', d.model || '—'),
-    dong('Số sê-ri', d.serial || '—'),
-    dong('Tên máy tự đặt', d.prName || '—'),
-    dong('Chỗ đặt máy khai trong máy in', d.prWhere || '—'),
-    dong('Địa chỉ IP', d.ip),
-    dong('Nhóm', (d.groups || []).join(', ') || t('Chưa phân nhóm')),
-    dong('Bộ đếm từ đầu đời máy', d.counter >= 0 ? prnSo(d.counter) + ' ' + t('bản') : t('chưa đọc được')),
-    dong('Đã in trong khoảng đang xem', d.kyNgay ? prnSo(d.kyBan) + ' ' + t('bản') : '—'),
-    dong('Còn in được', d.conBan ? el('span', { style: 'color:' + prnConMau(d.conBan) + ';font-weight:600' }, prnSo(d.conBan) + ' ' + t('bản')) : t('máy không báo')),
+      isSuper() ? el('button', { class: 'btn', onclick: () => devAsk(d, prnNhom(list)) }, t('Đổi tên, nhóm, IP')) : null,
+      canWrite() ? el('button', { class: 'btn', title: t('Gửi một trang thử thật vào cổng in của máy'), onclick: () => prnInThu(d) }, t('In thử')) : null),
+    el('div', { style: 'display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap' },
+      el('div', { style: 'flex:1;min-width:280px' },
+        dong('Model', d.model || '—'),
+        dong('Số sê-ri', d.serial || '—'),
+        dong('Tên máy tự đặt', d.prName || '—'),
+        dong('Chỗ đặt máy khai trong máy in', d.prWhere || '—'),
+        dong('Địa chỉ IP', d.ip),
+        dong('Nhóm', (d.groups || []).join(', ') || t('Chưa phân nhóm')),
+        dong('Bộ đếm từ đầu đời máy', d.counter >= 0 ? prnSo(d.counter) + ' ' + t('bản') : t('chưa đọc được')),
+        dong('Đã in trong khoảng đang xem', d.kyNgay ? prnSo(d.kyBan) + ' ' + t('bản') : '—'),
+        dong('Còn in được', d.conBan >= 0 ? el('span', { style: 'color:' + prnConMau(d.conBan) + ';font-weight:600' }, prnSo(d.conBan) + ' ' + t('bản')) : t('máy không báo'))),
+      prnAnh(d)),
     el('div', { style: 'margin-top:12px' }, el('div', { style: 'font-weight:600;margin-bottom:6px' }, t('Mực và trống')), prnMuc(d)),
     (d.prAlerts || []).length ? el('div', { style: 'margin-top:12px' }, el('div', { style: 'font-weight:600;margin-bottom:6px' }, t('Lỗi máy đang báo')),
       el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, d.prAlerts.map(a => pill(a.indexOf('Nặng') === 0 ? 'crit' : 'warn', a)))) : null,
     d.prLoi ? el('div', { style: 'margin-top:12px;color:var(--warn);font-size:12.5px' }, d.prLoi) : null,
+    prnLichSuLoi(d.id),
     el('div', { style: 'margin-top:14px' }, el('div', { style: 'font-weight:600;margin-bottom:4px' }, t('Số bản đã in của riêng máy này')),
       el('div', { style: 'font-size:12px;color:var(--muted);margin-bottom:4px' }, r.from + ' → ' + r.to), prnBieuDo(r.cot || []))].filter(Boolean));
+}
+
+// Xếp mấy máy đang chọn vào một bộ phận. Không có cái này thì ô lọc bộ phận vô dụng: 39 máy mà phải
+// mở từng cái ra sửa tay.
+function prnXepNhom(list) {
+  const cu = prnNhom(list);
+  const o = input('', 'text', PRN.nhom || '');
+  o.setAttribute('list', 'prnnhomds');
+  const ds = el('datalist', { id: 'prnnhomds' }, cu.map(g => el('option', { value: g })));
+  const them = el('input', { type: 'checkbox' });
+  const than = el('div', {},
+    el('div', { style: 'font-size:12.5px;color:var(--muted);margin-bottom:8px' }, t('{0} máy đang chọn.', PRN.chon.size)),
+    field('Tên bộ phận', el('span', {}, o, ds), t('Gõ tên mới hoặc chọn bộ phận đã có. Để trống = bỏ khỏi mọi bộ phận.')),
+    el('label', { class: 'chk', style: 'display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px' }, them,
+      el('span', {}, t('Giữ cả bộ phận cũ (thêm vào chứ không thay)'))));
+  const close = modal(t('Xếp vào bộ phận'), than, [{ label: 'Huỷ', on: c => c() }, { label: 'Xếp', cls: 'primary', on: async c => {
+    try {
+      await api('POST', '/api/devices/bulk', { ids: [...PRN.chon], action: 'group', groups: o.value.split(',').map(x => x.trim()).filter(Boolean), them: them.checked });
+      c(); toast(t('Đã xếp {0} máy', PRN.chon.size)); render();
+    } catch (e) { fail(e); }
+  } }]);
+  return close;
 }
 
 VIEWS.printers = async v => {
   if (!PRN.to) { PRN.ky = 'thang'; [PRN.from, PRN.to] = prnKy('thang'); }
   const ids = [...PRN.chon];
-  const [r, qua] = await Promise.all([api('GET', '/api/printers?from=' + PRN.from + '&to=' + PRN.to + '&gop=' + PRN.gop + (ids.length ? '&ids=' + encodeURIComponent(ids.join(',')) : '')),
+  const [r, qua] = await Promise.all([api('GET', '/api/printers?from=' + PRN.from + '&to=' + PRN.to + '&gop=' + PRN.gop + (ids.length ? '&ids=' + encodeURIComponent(ids.join(',')) : '')
+      + (PRN.nhom ? '&group=' + encodeURIComponent(PRN.nhom) : '')),
     api('GET', '/api/printers/qua?from=' + PRN.from + '&to=' + PRN.to)]);
   const list = r.list;
   ids.forEach(id => { if (!list.some(p => p.id === id)) PRN.chon.delete(id); }); // máy đã bị xóa thì bỏ khỏi danh sách chọn
   const hangs = [...new Set(list.map(p => prnHang(p.model)).filter(Boolean))].sort();
   if (PRN.hang && !hangs.includes(PRN.hang)) PRN.hang = '';
   const hien = list.filter(p => (!PRN.hang || prnHang(p.model) === PRN.hang)
+    && (!PRN.nhom || (p.groups || []).includes(PRN.nhom))
     && hit(PRN.q, p.name, p.model, p.ip, p.serial, p.prName, (p.groups || []).join(' ')));
-  const nhin = PRN.chon.size ? list.filter(p => PRN.chon.has(p.id)) : list;
   const nLoi = list.filter(p => (p.prAlerts || []).length).length;
-  const sapHet = list.filter(p => p.conBan && p.conBan < 2000).length;
+  const sapHet = list.filter(p => p.conBan >= 0 && p.conBan < 2000).length;
 
   v.append(el('div', { class: 'kpis' },
     kpi(t('Tổng máy in'), 'var(--accent)', String(list.length), t('cả máy in và máy photo')),
     kpi(t('Đang hoạt động'), 'var(--good)', String(list.filter(p => p.done && p.up).length), ''),
     kpi(t('Đang có lỗi'), 'var(--crit)', String(nLoi), t('máy tự báo lỗi hoặc sắp hết mực')),
-    kpi(t('Sắp hết trống'), 'var(--warn)', String(sapHet), t('máy còn dưới 2.000 bản')),
-    kpi(t('Đã in trong kỳ'), 'var(--fg)', prnSo(nhin.reduce((s, p) => s + (p.kyBan || 0), 0)), t('bản · {0} → {1}', r.from, r.to)),
-    kpi(t('In qua máy tính'), 'var(--muted)', prnSo(qua.list.reduce((s, x) => s + x.ban, 0)), t('bản · máy in USB chia sẻ'))));
+    kpi(t('Sắp hết trống'), 'var(--warn)', String(sapHet), t('máy còn dưới 2.000 bản'))));
 
   const xq = '?from=' + PRN.from + '&to=' + PRN.to;
   const lai = el('button', { class: 'btn', onclick: async () => {
@@ -2550,8 +2644,10 @@ VIEWS.printers = async v => {
   const het = hien.length > 0 && hien.every(p => PRN.chon.has(p.id));
   v.append(el('div', { class: 'filters', style: 'margin-top:10px' },
     searchBox('prnq', PRN.q, x => PRN.q = x, t('Tìm tên máy, model, IP, số sê-ri…')),
-    select([['', t('Tất cả các hãng')]].concat(hangs.map(h => [h, h])), PRN.hang, x => { PRN.hang = x; render(); }),
+    select([['', t('Tất cả các hãng') + ' (' + list.length + ')']].concat(hangs.map(h => [h, h + ' (' + list.filter(p => prnHang(p.model) === h).length + ')'])), PRN.hang, x => { PRN.hang = x; render(); }),
+    select([['', t('Tất cả bộ phận')]].concat(prnNhom(list).map(g => [g, g + ' (' + list.filter(p => (p.groups || []).includes(g)).length + ')'])), PRN.nhom, x => { PRN.nhom = x; render(); }),
     el('button', { class: 'btn', onclick: () => { if (het) hien.forEach(p => PRN.chon.delete(p.id)); else hien.forEach(p => PRN.chon.add(p.id)); render(); } }, het ? 'Bỏ chọn tất cả' : 'Chọn tất cả'),
+    isSuper() && PRN.chon.size ? el('button', { class: 'btn', title: t('Xếp mấy máy đang chọn vào một bộ phận'), onclick: () => prnXepNhom(list) }, 'Xếp vào bộ phận') : null,
     el('span', { style: 'font-size:12.5px;color:var(--muted)' }, PRN.chon.size
       ? t('Đang chọn {0} máy — thống kê bên dưới chỉ tính mấy máy này.', PRN.chon.size)
       : t('Chưa chọn máy nào — tick vào máy để lọc thống kê theo máy đó.'))));
@@ -2559,8 +2655,7 @@ VIEWS.printers = async v => {
   const rows = hien.map(p => {
     const on = PRN.chon.has(p.id);
     return el('tr', { style: on ? 'background:var(--surface-2)' : '' },
-      el('td', {}, el('input', { type: 'checkbox', checked: on, 'aria-label': t('Chọn {0}', p.name),
-        onchange: () => { on ? PRN.chon.delete(p.id) : PRN.chon.add(p.id); render(); } })),
+      el('td', {}, prnOTick(p, on)),
       el('td', {}, el('button', { class: 'lnk', title: t('Xem chi tiết máy in này'), onclick: () => prnChiTiet(p, list) }, p.name),
         el('div', { style: 'font-size:11.5px;color:var(--faint)' }, (p.groups || []).join(', ') || t('Chưa phân nhóm'))),
       el('td', {}, p.model || '—', p.serial ? el('div', { style: 'font-size:11.5px;color:var(--faint)' }, p.serial) : null),
@@ -2579,7 +2674,7 @@ VIEWS.printers = async v => {
       'Chưa có máy in nào — bấm Quét tìm máy in ở trên, hoặc bỏ bớt ô tìm kiếm nếu đang lọc.'))));
 
   v.append(el('div', { style: 'margin-top:12px' }, card('Số bản đã in',
-    (PRN.chon.size ? t('{0} máy đang chọn', PRN.chon.size) : t('tất cả máy in')) + ' · ' + r.from + ' → ' + r.to,
+    (PRN.chon.size ? t('{0} máy đang chọn', PRN.chon.size) : PRN.nhom ? t('bộ phận {0}', PRN.nhom) : t('tất cả máy in')) + ' · ' + r.from + ' → ' + r.to,
     prnBieuDo(r.cot || []),
     segBar([['ngay', 'Theo ngày'], ['tuan', 'Theo tuần'], ['thang', 'Theo tháng'], ['nam', 'Theo năm']], PRN.gop, k => { PRN.gop = k; render(); }))));
 

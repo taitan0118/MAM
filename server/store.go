@@ -200,6 +200,9 @@ type State struct {
 	// Thiết bị mạng không cài được agent (camera, máy chấm công, switch), xem devices.go.
 	Devices []*NetDev   `json:"devices"`
 	DevLog  []*DevEvent `json:"devlog"` // lịch sử rớt / sống lại của từng thiết bị mạng
+	// Lịch sử lỗi máy in, ĐỂ RIÊNG khỏi DevLog: DevLog đang dùng để tính giờ rớt và giờ có lại,
+	// trộn mốc lỗi máy in vào là hai con số đó sai ngay.
+	PrLog []*PrEvent `json:"prlog"`
 	// Loại thiết bị cho yêu cầu hỗ trợ (Super admin tạo/xóa). Rỗng = dùng danh sách mặc định.
 	DeviceTypes []string `json:"deviceTypes"`
 	// Tên ô liên hệ trong form yêu cầu hỗ trợ (vd "WeChat ID"). Rỗng = "SĐT/Zalo".

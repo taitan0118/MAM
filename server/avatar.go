@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha1"
+	"encoding/hex"
 	"image"
 	"image/draw"
 	_ "image/gif"
@@ -17,7 +19,9 @@ import (
 	"time"
 )
 
-// Ảnh đại diện: mỗi tài khoản (kind "u") hoặc máy (kind "m") một file JPEG 128x128 trong <dir>/avatars.
+// Ảnh đại diện: mỗi tài khoản (kind "u"), máy (kind "m") hoặc model máy in (kind "p") một file JPEG
+// trong <dir>/avatars. Ảnh model dùng chung cho mọi máy in cùng model, id là mã băm của tên model
+// (prModelID) nên vẫn lọt reAvID và đi theo mọi đường sẵn có: sao lưu, khôi phục, chuyển thư mục dữ liệu.
 // Ảnh luôn được giải mã rồi mã hóa lại ở server, nên file lạ giả dạng ảnh và dữ liệu ẩn (EXIF) đều bị loại.
 // 512 chứ không phải 128: Console cho bấm vào ảnh để xem lớn, mà server chỉ giữ 128 thì phóng ra
 // nhòe nhoẹt — đúng cái đại ca kêu "to lên và rõ nét". 512 JPEG vẫn chỉ vài chục KB.
@@ -29,8 +33,19 @@ var (
 	reAvID    = regexp.MustCompile(`^[0-9a-f]{1,32}$`)
 )
 
+// prModelID: mã ảnh của một model máy in. Cùng tên model (bỏ qua hoa thường và khoảng trắng thừa)
+// thì cùng mã, nên tải ảnh một lần là cả chục máy cùng model đều có ảnh.
+func prModelID(model string) string {
+	m := strings.ToLower(strings.Join(strings.Fields(model), " "))
+	if m == "" {
+		return ""
+	}
+	h := sha1.Sum([]byte(m))
+	return hex.EncodeToString(h[:])[:32]
+}
+
 func avatarPath(kind, id string) string {
-	if (kind != "u" && kind != "m") || !reAvID.MatchString(id) || avatarDir == "" {
+	if (kind != "u" && kind != "m" && kind != "p") || !reAvID.MatchString(id) || avatarDir == "" {
 		return ""
 	}
 	return filepath.Join(avatarDir, kind+"-"+id+".jpg")
@@ -159,7 +174,12 @@ func (s *Server) hAvatar(w http.ResponseWriter, r *http.Request, me *Account) {
 	case "GET":
 		serveAvatar(w, r, kind, id)
 	case "POST":
-		if kind != "u" || id != me.ID {
+		if kind == "p" {
+			if me.Role != "super" {
+				jerr(w, 403, "Chỉ Super admin đổi ảnh model máy in")
+				return
+			}
+		} else if kind != "u" || id != me.ID {
 			jerr(w, 403, "Chỉ đổi được ảnh của chính mình")
 			return
 		}

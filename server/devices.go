@@ -438,6 +438,9 @@ func (s *Server) checkDevices(ctx context.Context, ids map[string]bool) {
 		d.SaiTK, d.VidLoi, d.KhongDo = x.SaiTK, x.VidLoi, x.KhongDo
 		d.PrLoi = x.PrLoi
 		if x.Pr != nil {
+			if s.ghiLoiMayIn(d, x.Pr.Alerts, x.Checked) {
+				luu = true
+			}
 			d.Pr = x.Pr
 			// Ghi mốc bộ đếm để tính được "đã in trong ngày"; máy in chỉ cho biết tổng từ đầu đời.
 			if s.pcMark(d.ID, x.Pr.Counter, x.Checked) {

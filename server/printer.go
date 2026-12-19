@@ -57,8 +57,10 @@ type PrinterSupply struct {
 	Name    string `json:"name"`
 	Percent int    `json:"percent"` // -1 = máy không cho biết phần trăm
 	Note    string `json:"note"`    // chữ thay cho số khi không có phần trăm
-	// Số bản còn in được, chỉ khi máy báo đơn vị là số bản (Brother). 0 = máy không nói.
-	ConBan int `json:"conBan,omitempty"`
+	// Số bản còn in được, chỉ khi máy báo đơn vị là số bản (Brother). -1 = máy không nói.
+	// KHÔNG dùng 0 làm "không nói": trống hết sạch thì máy báo đúng 0 bản, lẫn hai thứ là máy hết trống
+	// hiện ra như máy không đo được — đúng cái đại ca thấy ở mấy máy Brother 0/12000.
+	ConBan int `json:"conBan"`
 }
 
 type PrinterInfo struct {
@@ -153,7 +155,7 @@ func readSupplies(ip, community string, timeout time.Duration) []PrinterSupply {
 	var out []PrinterSupply
 	for _, t := range tens {
 		k := duoi(t.OID, rootSupName)
-		s := PrinterSupply{Name: t.Str, Percent: -1}
+		s := PrinterSupply{Name: t.Str, Percent: -1, ConBan: -1}
 		lv, mx := levels[k], maxs[k]
 		switch {
 		case lv >= 0 && mx > 0:
@@ -336,6 +338,16 @@ func (s *Server) pcTheoKy(ids []string, from, to time.Time, gop string) []map[st
 	return out
 }
 
+// coNhom: thiết bị có thuộc bộ phận này không.
+func coNhom(d *NetDev, nhom string) bool {
+	for _, g := range nhomCua(d) {
+		if g == nhom {
+			return true
+		}
+	}
+	return false
+}
+
 // printerView: một máy in cho Console. Gọi khi đang giữ s.mu.
 func (s *Server) printerView(d *NetDev, from, to time.Time) map[string]interface{} {
 	v := s.devView(d)
@@ -347,18 +359,22 @@ func (s *Server) printerView(d *NetDev, from, to time.Time) map[string]interface
 	v["community"] = d.Community
 	if p := d.Pr; p != nil {
 		v["model"], v["serial"], v["prStatus"] = p.Model, p.Serial, p.Status
+		// Ảnh minh họa của model: chung cho mọi máy cùng model, 0 là chưa ai tải ảnh lên.
+		if mid := prModelID(p.Model); mid != "" {
+			v["mid"], v["mav"] = mid, avatarVer("p", mid)
+		}
 		v["prName"], v["prWhere"] = p.Name, p.Where
 		v["counter"] = p.Counter
 		v["supplies"] = p.Supplies
 		// Còn in được bao nhiêu bản: lấy mục cạn nhất trong các mục máy báo bằng số bản. Máy chỉ báo
 		// phần trăm (HP, Ricoh) thì không có số này — đừng quy từ phần trăm ra, sẽ là số bịa.
-		con := 0
+		con := -1
 		for _, x := range p.Supplies {
-			if x.ConBan > 0 && (con == 0 || x.ConBan < con) {
+			if x.ConBan >= 0 && (con < 0 || x.ConBan < con) {
 				con = x.ConBan
 			}
 		}
-		if con > 0 {
+		if con >= 0 {
 			v["conBan"] = con
 		}
 		v["prAlerts"] = p.Alerts
@@ -384,6 +400,8 @@ func (s *Server) hPrinters(w http.ResponseWriter, r *http.Request, me *Account) 
 	if gop != "tuan" && gop != "thang" && gop != "nam" {
 		gop = "ngay"
 	}
+	// Biểu đồ tính theo bộ phận đang lọc. Danh sách máy vẫn trả đủ để Console dựng ô chọn bộ phận.
+	nhom := strings.TrimSpace(q.Get("group"))
 	chon := map[string]bool{}
 	for _, id := range strings.Split(q.Get("ids"), ",") {
 		if id = strings.TrimSpace(id); id != "" {
@@ -400,7 +418,7 @@ func (s *Server) hPrinters(w http.ResponseWriter, r *http.Request, me *Account) 
 			continue
 		}
 		ds = append(ds, s.printerView(d, from, to))
-		if len(chon) == 0 || chon[d.ID] {
+		if (len(chon) == 0 || chon[d.ID]) && (nhom == "" || coNhom(d, nhom)) {
 			ids = append(ids, d.ID)
 		}
 	}

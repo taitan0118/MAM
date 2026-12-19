@@ -741,3 +741,14 @@ img.av{display:block}
 @media (max-width:560px){.up-dem{font-size:21px}}
 .lnk{background:none;border:0;border-bottom:1px dashed var(--border-strong);padding:0 0 1px;font:inherit;font-weight:600;color:var(--fg);cursor:pointer;text-align:left}
 .lnk:hover{color:var(--accent);text-decoration:underline}
+
+/* Ô đầu bảng máy in: ảnh model thay cho ô tick, bấm vào là chọn. Ảnh phải GÁNH việc của ô tick
+   chứ không chỉ để nhìn — mất cách chọn là mất luôn phần lọc thống kê theo máy. */
+.prn-pick{width:52px;height:52px;padding:3px;border:2px solid var(--border);border-radius:10px;background:var(--surface);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;color:var(--faint);flex:none;transition:border-color .12s}
+.prn-pick:hover{border-color:var(--border-strong)}
+.prn-pick img{max-width:100%;max-height:100%;border-radius:6px;display:block}
+.prn-pick svg{display:block}
+.prn-pick.on{border-color:var(--accent);background:var(--surface-2)}
+.prn-pick.on::after{content:"";position:absolute;right:-5px;top:-5px;width:17px;height:17px;border-radius:50%;
+  background:var(--accent) url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6'/%3E%3C/svg%3E") center/11px no-repeat}
