@@ -80,8 +80,11 @@ type PrinterInfo struct {
 	Alerts   []string        `json:"alerts,omitempty"` // chỉ lỗi thật, đã bỏ "Sleep" và loại tương tự
 	// Số bản chia theo việc: in qua mạng, photo, fax, và số lượt scan. Chỉ máy nào chịu nói mới có.
 	Viec map[string]int64 `json:"viec,omitempty"`
-	// Việc máy vừa làm, suy ra từ bộ đếm nào vừa tăng. Đặt ở devices.go chứ không phải lúc đọc SNMP.
-	Lam string `json:"lam,omitempty"`
+	// Việc máy vừa làm ("photo", "in và scan"), suy ra từ bộ đếm nào vừa tăng, kèm lúc thấy. Đặt ở
+	// devices.go chứ không phải lúc đọc SNMP. Có mốc thời gian vì một việc làm xong rồi thì nguội
+	// dần — photo lúc 8 giờ sáng mà 5 giờ chiều vẫn ghi "vừa photo" là nói láo.
+	Lam    string    `json:"lam,omitempty"`
+	LamLuc time.Time `json:"-"`
 }
 
 // readPrinter: hỏi máy in một lượt. Lỗi trả về chỉ khi hỏi không tới được máy; máy thiếu mục nào thì

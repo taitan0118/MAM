@@ -11,14 +11,14 @@ import (
 
 func TestDangLamTheoBoDem(t *testing.T) {
 	cu := map[string]int64{"in": 100, "photo": 50, "scan": 7, "fax": 2}
-	if got := dangLam(cu, map[string]int64{"in": 100, "photo": 53, "scan": 7, "fax": 2}); got != "Vừa photo" {
-		t.Errorf("photo tăng 3 bản phải ra \"Vừa photo\", ra %q", got)
+	if got := dangLam(cu, map[string]int64{"in": 100, "photo": 53, "scan": 7, "fax": 2}); got != "photo" {
+		t.Errorf("photo tăng 3 bản phải ra \"photo\", ra %q", got)
 	}
 	if got := dangLam(cu, cu); got != "" {
 		t.Errorf("không đổi gì thì phải im, ra %q", got)
 	}
 	// máy vừa in vừa scan trong cùng một lượt hỏi: nói cả hai chứ đừng chọn bừa một cái
-	if got := dangLam(cu, map[string]int64{"in": 101, "photo": 50, "scan": 8, "fax": 2}); got != "Vừa in và scan" {
+	if got := dangLam(cu, map[string]int64{"in": 101, "photo": 50, "scan": 8, "fax": 2}); got != "in và scan" {
 		t.Errorf("in + scan ra %q", got)
 	}
 	// bộ đếm TỤT (máy bị reset) không phải là đang làm việc
@@ -107,5 +107,40 @@ func TestConsoleHienBoDemTheoViec(t *testing.T) {
 		if strings.Count(string(i18n), `"`+s+`":`) != 2 {
 			t.Errorf("i18n.js phải có %q ở cả bản Anh lẫn Trung", s)
 		}
+	}
+}
+
+func TestTrangThaiNoiRoDangLamGi(t *testing.T) {
+	js, err := os.ReadFile("web/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(js)
+	// Cột tình trạng phải ghép được "Đang photo" / "Vừa scan xong", không chỉ "Đang rảnh"
+	for _, k := range []string{"prnLamGi", "Đang {0}", "Vừa {0} xong"} {
+		if !strings.Contains(s, k) {
+			t.Errorf("app.js thiếu %q", k)
+		}
+	}
+	// Lỗi không được nuốt mất trạng thái: trước đây prAlerts đứng trước nên máy có lỗi thì không
+	// bao giờ thấy nó đang in hay đang photo.
+	i := strings.Index(s, "const prnTT")
+	if i < 0 {
+		t.Fatal("không thấy prnTT")
+	}
+	than := s[i : i+700]
+	if strings.Index(than, "prnLamGi") > strings.Index(than, "prAlerts") {
+		t.Error("viên trạng thái phải đứng trước viên lỗi, không thì lỗi lại đè mất")
+	}
+}
+
+func TestViecVuaLamNguoiDanRoiThoi(t *testing.T) {
+	// Photo lúc 8 giờ sáng mà 5 giờ chiều Console vẫn ghi "vừa photo" là nói láo.
+	if lamNguoi > 15*time.Minute {
+		t.Errorf("hạn %v dài quá", lamNguoi)
+	}
+	p := &PrinterInfo{Lam: "photo", LamLuc: time.Now().Add(-time.Hour)}
+	if time.Since(p.LamLuc) < lamNguoi {
+		t.Error("việc làm từ một tiếng trước phải coi là nguội")
 	}
 }

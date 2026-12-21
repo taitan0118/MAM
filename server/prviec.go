@@ -16,6 +16,9 @@ import (
 	"time"
 )
 
+// lamNguoi: quá chừng này mà máy không làm thêm gì thì thôi đừng ghi "vừa photo" nữa.
+const lamNguoi = 5 * time.Minute
+
 // tenViec: tên bộ đếm của Ricoh ứng với việc nào. Khoá bên phải là thứ Console hiện ra.
 var tenViec = map[string]string{
 	"Counter:Print:Total":             "in",
@@ -59,11 +62,11 @@ func readViec(ip, community, model string, timeout time.Duration) map[string]int
 	return out
 }
 
-// vietViec: tên việc để hiện cho người đọc.
-var vietViec = map[string]string{"in": "in", "photo": "photo", "scan": "scan", "fax": "fax"}
-
 // dangLam so bộ đếm lượt này với lượt trước: việc nào vừa tăng thì máy vừa làm việc đó. Trả "" khi
 // không đổi gì. Đây là cách DUY NHẤT biết máy đang photo hay đang scan — trạng thái SNMP chỉ biết in.
+//
+// Trả tên việc trần ("photo", "in và scan") chứ không kèm chữ "Vừa": Console ghép lấy, vì cùng một
+// việc đọc khác nhau tuỳ máy còn đang chạy hay đã xong ("Đang photo" / "vừa photo xong").
 func dangLam(cu, moi map[string]int64) string {
 	if len(cu) == 0 || len(moi) == 0 {
 		return ""
@@ -73,13 +76,13 @@ func dangLam(cu, moi map[string]int64) string {
 		a, coA := cu[k]
 		b, coB := moi[k]
 		if coA && coB && b > a {
-			ds = append(ds, vietViec[k])
+			ds = append(ds, k)
 		}
 	}
 	if len(ds) == 0 {
 		return ""
 	}
-	return "Vừa " + strings.Join(ds, " và ")
+	return strings.Join(ds, " và ")
 }
 
 // prViecCu: bộ đếm theo việc của lượt kiểm trước, nil-safe.

@@ -2459,11 +2459,20 @@ const prnMuc = p => {
       s.conBan >= 0 ? el('span', { style: 'color:var(--faint)' }, t('còn {0} bản', prnSo(s.conBan))) : null);
   }));
 };
+// Máy đang làm gì. Trạng thái chuẩn SNMP chỉ biết rảnh / đang in — tên việc thật (photo, scan) suy ra
+// từ bộ đếm nào vừa tăng, nên máy không có bộ đếm riêng (Brother) vẫn chỉ ra "Đang in".
+const prnLamGi = p => p.prStatus === 'Đang in' ? t('Đang {0}', t(p.lam || 'in'))
+  : p.lam ? t('Vừa {0} xong', t(p.lam))
+  : p.prStatus || t('Đang hoạt động');
+
+// Lỗi KHÔNG được nuốt mất trạng thái: máy hết giấy vẫn có thể đang photo dở, mà người trực cần thấy
+// cả hai. Hai viên xếp chồng trong cùng một ô.
 const prnTT = p => !p.done ? pill('', 'Chưa kiểm')
   : !p.up ? pill('crit', 'Mất kết nối')
-  : (p.prAlerts || []).length ? pill('warn', p.prAlerts.join('; '))
   : p.counter < 0 ? pill('warn', 'Không hỏi được SNMP')
-  : pill('ok', (p.prStatus || t('Đang hoạt động')) + (p.lam ? ' · ' + t(p.lam) : ''));
+  : el('div', { style: 'display:flex;flex-direction:column;gap:4px;align-items:flex-start' },
+    pill(p.prStatus === 'Đang in' || p.lam ? 'info' : 'ok', prnLamGi(p)),
+    (p.prAlerts || []).length ? pill('warn', p.prAlerts.join('; ')) : null);
 
 // Biểu đồ cột kèm nhãn dưới chân. Cột chặn 56px để một kỳ duy nhất không kéo rộng thành cục màu.
 const prnBieuDo = cot => {

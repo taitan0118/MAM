@@ -328,9 +328,9 @@ func checkDev(ctx context.Context, d NetDev, wantVid bool) NetDev {
 			// Bộ đếm nào vừa tăng thì máy vừa làm việc đó. Giữ câu cũ khi lượt này không đổi gì, không thì
 			// chữ nhấp nháy mất dù người ta vẫn đang đứng photo.
 			if lam := dangLam(prViecCu(d.Pr), p.Viec); lam != "" {
-				p.Lam = lam
-			} else if d.Pr != nil {
-				p.Lam = d.Pr.Lam
+				p.Lam, p.LamLuc = lam, out.Checked
+			} else if d.Pr != nil && out.Checked.Sub(d.Pr.LamLuc) < lamNguoi {
+				p.Lam, p.LamLuc = d.Pr.Lam, d.Pr.LamLuc
 			}
 			out.Pr, out.PrLoi = p, ""
 		} else {
@@ -394,7 +394,10 @@ func (s *Server) mayInDangChay() map[string]bool {
 	defer s.mu.RUnlock()
 	out := map[string]bool{}
 	for _, d := range s.st.Devices {
-		if d.Kind == "printer" && d.Up && d.Pr != nil && d.Pr.Status == "Đang in" {
+		// Máy đang SCAN thì hrPrinterStatus vẫn báo rảnh — chỉ bộ đếm mới biết. Nên tính cả máy vừa
+		// làm việc gì đó, không thì scan xong cả phút Console mới hay.
+		if d.Kind == "printer" && d.Up && d.Pr != nil &&
+			(d.Pr.Status == "Đang in" || (d.Pr.Lam != "" && time.Since(d.Pr.LamLuc) < lamNguoi)) {
 			out[d.ID] = true
 		}
 	}
