@@ -43,6 +43,12 @@ const (
 	rootSupUnit  = "1.3.6.1.2.1.43.11.1.1.7" // đơn vị đo
 	rootSupMax   = "1.3.6.1.2.1.43.11.1.1.8" // mức đầy
 	rootSupLevel = "1.3.6.1.2.1.43.11.1.1.9" // mức còn
+	// Bộ đếm theo từng việc. Chuẩn SNMP chung chỉ có MỘT con số tổng, không nói bản nào là in, bản nào
+	// là photo. Ricoh phơi ra một bảng riêng có TÊN bằng chữ nên đọc được chắc chắn; mấy hãng khác chỉ
+	// có số không có tên, đoán bừa thì ra số sai, thà không hiện.
+	rootRicohTen = "1.3.6.1.4.1.367.3.2.1.2.19.5.1.5" // tên bộ đếm, ví dụ "Counter:Copy:Total"
+	rootRicohSo  = "1.3.6.1.4.1.367.3.2.1.2.19.5.1.9" // số của bộ đếm cùng hàng
+
 	rootAlertSev = "1.3.6.1.2.1.43.18.1.1.2" // mức của lỗi
 	rootAlertMsg = "1.3.6.1.2.1.43.18.1.1.8" // lời mô tả lỗi
 
@@ -72,6 +78,10 @@ type PrinterInfo struct {
 	Status   string          `json:"status"`
 	Supplies []PrinterSupply `json:"supplies,omitempty"`
 	Alerts   []string        `json:"alerts,omitempty"` // chỉ lỗi thật, đã bỏ "Sleep" và loại tương tự
+	// Số bản chia theo việc: in qua mạng, photo, fax, và số lượt scan. Chỉ máy nào chịu nói mới có.
+	Viec map[string]int64 `json:"viec,omitempty"`
+	// Việc máy vừa làm, suy ra từ bộ đếm nào vừa tăng. Đặt ở devices.go chứ không phải lúc đọc SNMP.
+	Lam string `json:"lam,omitempty"`
 }
 
 // readPrinter: hỏi máy in một lượt. Lỗi trả về chỉ khi hỏi không tới được máy; máy thiếu mục nào thì
@@ -114,6 +124,7 @@ func readPrinter(ip, community string, timeout time.Duration) (*PrinterInfo, err
 
 	p.Supplies = readSupplies(ip, community, timeout)
 	p.Alerts = readAlerts(ip, community, timeout)
+	p.Viec = readViec(ip, community, p.Model, timeout)
 	return p, nil
 }
 
@@ -364,6 +375,14 @@ func (s *Server) printerView(d *NetDev, from, to time.Time) map[string]interface
 			v["mid"], v["mav"] = mid, avatarVer("p", mid)
 		}
 		v["prName"], v["prWhere"] = p.Name, p.Where
+		// Số bản chia theo việc, và việc máy vừa làm. Máy nào không nói được thì không có hai khoá này
+		// và Console tự ẩn phần đó đi.
+		if len(p.Viec) > 0 {
+			v["viec"] = p.Viec
+		}
+		if p.Lam != "" {
+			v["lam"] = p.Lam
+		}
 		v["counter"] = p.Counter
 		v["supplies"] = p.Supplies
 		// Còn in được bao nhiêu bản: lấy mục cạn nhất trong các mục máy báo bằng số bản. Máy chỉ báo

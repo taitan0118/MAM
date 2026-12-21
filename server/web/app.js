@@ -2463,7 +2463,7 @@ const prnTT = p => !p.done ? pill('', 'Chưa kiểm')
   : !p.up ? pill('crit', 'Mất kết nối')
   : (p.prAlerts || []).length ? pill('warn', p.prAlerts.join('; '))
   : p.counter < 0 ? pill('warn', 'Không hỏi được SNMP')
-  : pill('ok', p.prStatus || t('Đang hoạt động'));
+  : pill('ok', (p.prStatus || t('Đang hoạt động')) + (p.lam ? ' · ' + t(p.lam) : ''));
 
 // Biểu đồ cột kèm nhãn dưới chân. Cột chặn 56px để một kỳ duy nhất không kéo rộng thành cục màu.
 const prnBieuDo = cot => {
@@ -2529,15 +2529,33 @@ function prnInThu(d) {
 }
 
 // Lịch sử lỗi của một máy in. Chỉ ghi từ lúc nâng lên 1.1.134, trước đó MAM không lưu lỗi máy in.
+// Bộ đếm chia theo việc. Chuẩn SNMP chỉ có một con số tổng; mấy máy photo Ricoh phơi thêm bảng riêng
+// nên mới tách được in / photo / scan / fax. Máy không nói thì ẩn hẳn phần này, đừng vẽ bảng toàn dấu —.
+const PRNVIEC = [['in', 'In qua mạng'], ['photo', 'Photo tại máy'], ['scan', 'Scan'], ['fax', 'Fax']];
+const prnViec = d => {
+  const v = d.viec;
+  if (!v) return null;
+  const co = PRNVIEC.filter(([k]) => v[k] >= 0);
+  if (!co.length) return null;
+  return el('div', { style: 'margin-top:12px' },
+    el('div', { style: 'font-weight:600;margin-bottom:6px' }, t('Chia theo việc')),
+    el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, co.map(([k, nhan]) =>
+      el('div', { style: 'flex:1;min-width:92px;padding:8px 10px;border:1px solid var(--border);border-radius:8px' },
+        el('div', { style: 'font-size:11.5px;color:var(--muted)' }, t(nhan)),
+        el('div', { style: 'font-size:15px;font-weight:600' }, prnSo(v[k]))))));
+};
+
 function prnLichSuLoi(id) {
-  const o = el('div', { style: 'margin-top:14px' }, el('div', { style: 'font-weight:600;margin-bottom:4px' }, t('Lịch sử lỗi của máy này')),
+  const o = el('div', { style: 'margin-top:14px' }, el('div', { style: 'font-weight:600;margin-bottom:4px' }, t('Lịch sử lỗi và thay mực, thay trống')),
     el('div', { class: 'empty' }, t('Đang đọc…')));
   api('GET', '/api/printers/' + id + '/loi').then(r => {
     const l = r.log || [];
-    o.replaceChildren(el('div', { style: 'font-weight:600;margin-bottom:4px' }, t('Lịch sử lỗi của máy này')),
-      l.length ? table([{ t: 'Lúc', cls: '' }, 'Lỗi'], l.map(e => el('tr', {},
+    o.replaceChildren(el('div', { style: 'font-weight:600;margin-bottom:4px' }, t('Lịch sử lỗi và thay mực, thay trống')),
+      l.length ? table([{ t: 'Lúc', cls: '' }, 'Việc'], l.map(e => el('tr', {},
         el('td', { class: 'mono', style: 'white-space:nowrap' }, fmtDT(e.at)),
-        el('td', {}, (e.loi || []).length
+        el('td', {}, (e.thay || []).length
+          ? el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, e.thay.map(a => pill('ok', t('Đã thay {0}', a))))
+          : (e.loi || []).length
           ? el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, e.loi.map(a => pill(a.indexOf('Nặng') === 0 ? 'crit' : 'warn', a)))
           : el('span', { style: 'color:var(--good)' }, t('Hết lỗi'))))), '')
         : el('div', { class: 'empty' }, t('Chưa ghi được lần đổi lỗi nào — MAM chỉ ghi từ lúc nâng bản này.')));
@@ -2573,6 +2591,7 @@ async function prnChiTiet(p, list) {
         dong('Đã in trong khoảng đang xem', d.kyNgay ? prnSo(d.kyBan) + ' ' + t('bản') : '—'),
         dong('Còn in được', d.conBan >= 0 ? el('span', { style: 'color:' + prnConMau(d.conBan) + ';font-weight:600' }, prnSo(d.conBan) + ' ' + t('bản')) : t('máy không báo'))),
       prnAnh(d)),
+    prnViec(d),
     el('div', { style: 'margin-top:12px' }, el('div', { style: 'font-weight:600;margin-bottom:6px' }, t('Mực và trống')), prnMuc(d)),
     (d.prAlerts || []).length ? el('div', { style: 'margin-top:12px' }, el('div', { style: 'font-weight:600;margin-bottom:6px' }, t('Lỗi máy đang báo')),
       el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, d.prAlerts.map(a => pill(a.indexOf('Nặng') === 0 ? 'crit' : 'warn', a)))) : null,

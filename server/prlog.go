@@ -17,6 +17,9 @@ type PrEvent struct {
 	Dev string    `json:"dev"`
 	At  time.Time `json:"at"`
 	Loi []string  `json:"loi"`
+	// Vật tư vừa được thay hoặc vừa bị reset bộ đếm. Mốc loại này KHÔNG động tới Loi: nó là chuyện
+	// khác hẳn, và trộn chung thì loiCuoi tưởng máy vừa hết lỗi.
+	Thay []string `json:"thay,omitempty"`
 }
 
 const prLogMax = 20000 // giữ chừng này mốc; đầy thì bỏ phần cũ nhất
@@ -25,7 +28,8 @@ const prLogMax = 20000 // giữ chừng này mốc; đầy thì bỏ phần cũ 
 // Gọi khi đang giữ s.mu.
 func (s *Server) loiCuoi(id string) []string {
 	for i := len(s.st.PrLog) - 1; i >= 0; i-- {
-		if e := s.st.PrLog[i]; e.Dev == id {
+		// mốc thay vật tư không nói gì về lỗi, nhảy qua kẻo tưởng máy vừa hết lỗi
+		if e := s.st.PrLog[i]; e.Dev == id && len(e.Thay) == 0 {
 			return e.Loi
 		}
 	}
@@ -86,4 +90,43 @@ func (s *Server) hPrinterLoi(w http.ResponseWriter, r *http.Request, me *Account
 		}
 	}
 	jok(w, map[string]interface{}{"name": d.Name, "log": out})
+}
+
+// thayVatTu: vật tư nào vừa được thay mới hoặc vừa bị reset bộ đếm trên máy.
+//
+// Máy in không có chỗ nào báo "tôi vừa được thay trống". Dấu hiệu duy nhất là mức vật tư NHẢY VỌT
+// LÊN: mực và trống chỉ có thể vơi đi khi máy chạy, nên tăng lên nghĩa là có người vừa đụng vào nó.
+// Lấy mốc 40 điểm phần trăm cho chắc tay — mức mực nhích vài phần trăm giữa hai lượt đo là chuyện
+// thường (máy lắc hộp mực, đo lại khi nguội), còn nhảy từ 0% lên 100% thì chỉ có một lý do.
+func thayVatTu(cu, moi *PrinterInfo) []string {
+	if cu == nil || moi == nil {
+		return nil
+	}
+	truoc := map[string]int{}
+	for _, x := range cu.Supplies {
+		truoc[x.Name] = x.Percent
+	}
+	var ds []string
+	for _, x := range moi.Supplies {
+		if c, co := truoc[x.Name]; co && c >= 0 && x.Percent >= 0 && x.Percent-c >= 40 {
+			ds = append(ds, x.Name)
+		}
+	}
+	return ds
+}
+
+// ghiThayVatTu ghi một mốc khi có vật tư vừa được thay. Trả true khi có ghi (để gọi s.save()).
+// Gọi khi đang giữ s.mu.
+func (s *Server) ghiThayVatTu(d *NetDev, cu, moi *PrinterInfo, at time.Time) bool {
+	ds := thayVatTu(cu, moi)
+	if len(ds) == 0 {
+		return false
+	}
+	s.st.PrLog = append(s.st.PrLog, &PrEvent{
+		ID: d.ID + "/" + strconv.FormatInt(at.UnixNano(), 36), Dev: d.ID, At: at, Thay: ds,
+	})
+	if len(s.st.PrLog) > prLogMax {
+		s.st.PrLog = append([]*PrEvent{}, s.st.PrLog[len(s.st.PrLog)-prLogMax*9/10:]...)
+	}
+	return true
 }

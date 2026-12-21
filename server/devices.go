@@ -228,6 +228,7 @@ const (
 	// Mạng công ty thật có thể tới cả nghìn camera: quét mạng của đại ca ra 677 thiết bị đáng theo dõi.
 	devMax      = 5000
 	devEvery    = 60 * time.Second // kiểm sống/chết
+	devBanEvery = 10 * time.Second // riêng máy in đang chạy: hỏi lại dày hơn cho bộ đếm nhảy kịp
 	devVidEvery = 5 * time.Minute  // đo luồng hình: thưa hơn cho đỡ tốn băng thông
 )
 
@@ -324,6 +325,13 @@ func checkDev(ctx context.Context, d NetDev, wantVid bool) NetDev {
 	// đang chết, và giữ hạn ngắn.
 	if out.Up && d.Kind == "printer" && ctx.Err() == nil {
 		if p, err := readPrinter(d.IP, d.Community, 3*time.Second); err == nil {
+			// Bộ đếm nào vừa tăng thì máy vừa làm việc đó. Giữ câu cũ khi lượt này không đổi gì, không thì
+			// chữ nhấp nháy mất dù người ta vẫn đang đứng photo.
+			if lam := dangLam(prViecCu(d.Pr), p.Viec); lam != "" {
+				p.Lam = lam
+			} else if d.Pr != nil {
+				p.Lam = d.Pr.Lam
+			}
 			out.Pr, out.PrLoi = p, ""
 		} else {
 			// Giữ lại số đo cũ: máy in ngủ hay bận in thường bỏ qua một lượt hỏi, xóa đi thì Console
@@ -369,8 +377,28 @@ func (s *Server) devLoop() {
 	defer banPanic("devLoop")
 	for {
 		s.checkDevices(context.Background(), nil)
-		time.Sleep(devEvery)
+		// Máy in đang chạy thì hỏi riêng nó mỗi 10 giây trong lúc chờ lượt đủ kế tiếp: người ta vừa in
+		// xong là bảng nhảy số ngay, mà vẫn không dội SNMP vào mấy chục máy đang nằm không.
+		for het := time.Now().Add(devEvery); time.Now().Before(het); {
+			time.Sleep(devBanEvery)
+			if ids := s.mayInDangChay(); len(ids) > 0 {
+				s.checkDevices(context.Background(), ids)
+			}
+		}
 	}
+}
+
+// mayInDangChay: id mấy máy in đang nhả giấy (in qua mạng hay photo tại máy đều tính).
+func (s *Server) mayInDangChay() map[string]bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := map[string]bool{}
+	for _, d := range s.st.Devices {
+		if d.Kind == "printer" && d.Up && d.Pr != nil && d.Pr.Status == "Đang in" {
+			out[d.ID] = true
+		}
+	}
+	return out
 }
 
 // checkDevices kiểm các thiết bị (ids rỗng = tất cả). Chụp danh sách dưới khóa, gọi mạng ngoài khóa,
@@ -439,6 +467,9 @@ func (s *Server) checkDevices(ctx context.Context, ids map[string]bool) {
 		d.PrLoi = x.PrLoi
 		if x.Pr != nil {
 			if s.ghiLoiMayIn(d, x.Pr.Alerts, x.Checked) {
+				luu = true
+			}
+			if s.ghiThayVatTu(d, d.Pr, x.Pr, x.Checked) {
 				luu = true
 			}
 			d.Pr = x.Pr
