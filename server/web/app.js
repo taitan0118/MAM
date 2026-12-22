@@ -2815,6 +2815,9 @@ VIEWS.printers = async v => {
       el('td', {}, prnMuc(p)),
       el('td', {}, prnTT(p)));
   });
+  // Xếp hạng lên trên bảng: nhìn vào là thấy ngay ai in nhiều, bảng chi tiết để tra sau.
+  v.append(el('div', { style: 'margin-top:12px' }, prnXepHang(hien, r)));
+
   if (r.tuNgay && r.tuNgay > PRN.from) v.append(el('div', { style: 'margin-top:10px' },
     infoNote(t('MAM mới bắt đầu ghi bộ đếm máy in từ {0}. Khoảng trước ngày đó không có số — máy in chỉ cho biết tổng số bản từ đầu đời, không có lịch sử từng ngày để dựng lại.', r.tuNgay.split('-').reverse().join('/')))));
 
@@ -2829,8 +2832,6 @@ VIEWS.printers = async v => {
     + (PRN.hang ? ' · ' + t('hãng {0}', PRN.hang) : '') + ' · ' + r.from + ' → ' + r.to,
     prnBieuDo(r.cot || []),
     segBar([['ngay', 'Theo ngày'], ['tuan', 'Theo tuần'], ['thang', 'Theo tháng'], ['nam', 'Theo năm']], PRN.gop, k => { PRN.gop = k; render(); }))));
-
-  v.append(el('div', { style: 'margin-top:12px' }, prnXepHang(hien, r)));
 
   const loi = [];
   list.forEach(p => (p.prAlerts || []).forEach(a => loi.push([p, a])));
