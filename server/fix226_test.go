@@ -25,12 +25,13 @@ func TestMocBoDemTinhDungSoBanDaIn(t *testing.T) {
 		t.Errorf("trong ngày: được %d bản / %d ngày, muốn 40 / 1", ban, ngay)
 	}
 
-	// Hôm sau in tiếp: mốc riêng của ngày đó, cộng lại ra tổng cả kỳ.
+	// Hôm sau in tiếp: mốc riêng của ngày đó, nối tiếp số cuối hôm trước (1040) nên khoảng giữa hai
+	// lượt đo — máy tắt buổi tối, sáng in trước khi tới lượt đo — không bị mất.
 	mai := hom.AddDate(0, 0, 1)
 	s.pcMark("p1", 1050, mai)
 	s.pcMark("p1", 1075, mai.Add(3*time.Hour))
-	if ban, ngay := s.pcDaIn("p1", hom, mai.AddDate(0, 0, 1)); ban != 65 || ngay != 2 {
-		t.Errorf("hai ngày: được %d bản / %d ngày, muốn 65 / 2", ban, ngay)
+	if ban, ngay := s.pcDaIn("p1", hom, mai.AddDate(0, 0, 1)); ban != 75 || ngay != 2 {
+		t.Errorf("hai ngày: được %d bản / %d ngày, muốn 75 / 2", ban, ngay)
 	}
 
 	// Thay bo mạch: bộ đếm về 5. Không được ra số âm.
@@ -42,10 +43,10 @@ func TestMocBoDemTinhDungSoBanDaIn(t *testing.T) {
 	if ban < 0 {
 		t.Errorf("bộ đếm tụt cho ra số âm: %d", ban)
 	}
-	// Mốc cũ của ngày đó mới chỉ ghi 1080 ở lượt đo đầu (chưa in bản nào), nên cả ngày đúng là 7 bản
-	// in sau khi đặt lại. Quan trọng là KHÔNG ra -1068.
-	if ban != 7 {
-		t.Errorf("sau khi đặt lại: được %d, muốn 7", ban)
+	// Mốc đầu của ngày đó nối từ 1075 lên 1080 (5 bản in trước lượt đo), rồi 7 bản sau khi đặt lại:
+	// cả ngày 12 bản. Quan trọng là KHÔNG ra -1068.
+	if ban != 12 {
+		t.Errorf("sau khi đặt lại: được %d, muốn 12", ban)
 	}
 
 	// Ngày máy tắt: không mốc nào, và phải phân biệt được với ngày in 0 bản.

@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-const Version = "1.1.140"
+const Version = "1.1.141"
 
 //go:embed web
 var webFS embed.FS
@@ -135,6 +135,9 @@ func (s *Server) routes() http.Handler {
 			static.ServeHTTP(w, r)
 			return
 		}
+		// no-store chứ không phải no-cache: trang chủ là chỗ gắn ?v= cho app.js, nó mà nằm lại trong
+		// cache thì tải lại kiểu gì cũng ra bản cũ.
+		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(index)
 	})
@@ -146,6 +149,7 @@ func secure(h http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-MAM-Ver", Version) // Console so với bản của chính nó, lệch thì tự tải lại
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' http://127.0.0.1:47640; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("Cache-Control", "no-cache")

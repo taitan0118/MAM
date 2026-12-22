@@ -271,7 +271,14 @@ func (s *Server) pcMark(id string, dem int64, now time.Time) bool {
 			ss = append(ss, [3]int64{ngay, dem, dem})
 		}
 	} else {
-		ss = append(ss, [3]int64{ngay, dem, dem})
+		// Mốc ngày mới phải nối tiếp số cuối của mốc trước, không phải bắt đầu lại từ số vừa đọc:
+		// máy in tắt lúc về, sáng bật lên in một xấp rồi mới tới lượt đo — chỗ đó là bản in có thật.
+		// Mở mốc mới bằng chính số vừa đọc thì cả xấp đó biến mất khỏi "đã in trong kỳ".
+		dau := dem
+		if n := len(ss); n > 0 && ss[n-1][2] <= dem {
+			dau = ss[n-1][2]
+		}
+		ss = append(ss, [3]int64{ngay, dau, dem})
 	}
 	for len(ss) > 0 && ss[0][0] < now.Unix()-pcKeep {
 		ss = ss[1:]

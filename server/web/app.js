@@ -2,6 +2,10 @@
 (function () {
 'use strict';
 const $ = (s, r) => (r || document).querySelector(s);
+// Bản của chính trang đang chạy, lấy từ ?v= mà trang chủ gắn vào thẻ script. Mọi phản hồi API đều
+// kèm X-MAM-Ver; lệch nhau nghĩa là server đã nâng cấp dưới chân mình, phải tải lại — không thì
+// nâng server xong đại ca vẫn nhìn giao diện cũ và tưởng bản mới chẳng thay đổi gì.
+const MYVER = (document.currentScript && (document.currentScript.src.split('v=')[1] || '')) || '';
 const t = MAMI.t, trErr = MAMI.t;   // t(): dịch theo ngôn ngữ đang chọn (xem i18n.js)
 
 /* ---------- tiện ích ---------- */
@@ -71,8 +75,20 @@ async function api(method, path, body) {
   let j = null; try { j = await r.json(); } catch (e) { }
   if (r.status === 401 && path !== '/api/login') { showAuth(); throw new Error('Phiên đăng nhập đã hết, hãy đăng nhập lại'); }
   if (r.status === 403 && j && /đổi mật khẩu/.test(j.error || '') && me) { forceChange(); throw new Error(j.error); }
+  verCheck(r);
   if (!r.ok) throw new Error(trErr((j && j.error) || t('Lỗi {0}', r.status)));
   return j;
+}
+// Tải lại đúng MỘT lần cho mỗi bản mới: lỡ có gì sai thì trang đứng yên chứ không quay vòng.
+function verCheck(r) {
+  const sv = r.headers && r.headers.get && r.headers.get('X-MAM-Ver');
+  if (!MYVER || !sv || sv === MYVER) return;
+  try {
+    if (sessionStorage.getItem('mam-ver-' + sv)) return;
+    sessionStorage.setItem('mam-ver-' + sv, '1');
+    sessionStorage.setItem('mam-route', JSON.stringify(route)); // enter() lấy lại chỗ đang đứng
+  } catch (e) { }
+  location.reload();
 }
 function toast(msg, kind) {
   const n = el('div', { class: 'toast ' + (kind || '') }, msg);
