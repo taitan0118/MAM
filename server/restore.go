@@ -166,7 +166,7 @@ func (s *Server) hRestore(w http.ResponseWriter, r *http.Request, me *Account) {
 		s.tok[m.TokenHash] = m
 	}
 	s.live = map[string]*Live{}
-	s.sess = map[string]*Session{} // tài khoản có thể khác: mọi người đăng nhập lại
+	s.st.Sessions = nil // tài khoản trong bản khôi phục có thể khác: mọi người đăng nhập lại
 	s.save()
 	nm, na := len(s.st.Machines), len(s.st.Accounts)
 	s.mu.Unlock()

@@ -35,26 +35,26 @@ type Account struct {
 }
 
 type Machine struct {
-	ID          string                 `json:"id"`
-	TokenHash   string                 `json:"tokenHash"`
-	Name        string                 `json:"name"`
-	OS          string                 `json:"os"`
-	Group       string                 `json:"group"`
-	IP          string                 `json:"ip"`
-	Host        string                 `json:"host,omitempty"` // tên máy trong Windows lần báo cáo gần nhất
-	MAC         string                 `json:"mac"`
-	MACs        []string               `json:"macs,omitempty"` // MAC thật của mọi card mạng (cho Wake-on-LAN)
-	Hw          map[string]interface{} `json:"hw"`
-	Registered  time.Time              `json:"registered"`
-	LastSeen    time.Time              `json:"lastSeen"`
-	Revoked     bool                   `json:"revoked"`
-	ThreatSeen  []string               `json:"threatSeen,omitempty"` // ID các phát hiện virus đã báo, để không báo lại
+	ID         string                 `json:"id"`
+	TokenHash  string                 `json:"tokenHash"`
+	Name       string                 `json:"name"`
+	OS         string                 `json:"os"`
+	Group      string                 `json:"group"`
+	IP         string                 `json:"ip"`
+	Host       string                 `json:"host,omitempty"` // tên máy trong Windows lần báo cáo gần nhất
+	MAC        string                 `json:"mac"`
+	MACs       []string               `json:"macs,omitempty"` // MAC thật của mọi card mạng (cho Wake-on-LAN)
+	Hw         map[string]interface{} `json:"hw"`
+	Registered time.Time              `json:"registered"`
+	LastSeen   time.Time              `json:"lastSeen"`
+	Revoked    bool                   `json:"revoked"`
+	ThreatSeen []string               `json:"threatSeen,omitempty"` // ID các phát hiện virus đã báo, để không báo lại
 	// Vì sao máy này chưa lên bản agent mới (agent gửi lên sau mỗi lượt tự cập nhật hỏng). Xóa khi máy
 	// đã lên đúng bản, để Console chỉ hiện lý do của máy đang thật sự kẹt.
-	UpdNote     string                 `json:"updNote,omitempty"`
-	UpdAt       time.Time              `json:"updAt,omitempty"`
-	RemoteNote  string                 `json:"remoteNote"`           // ID TeamViewer/AnyDesk hoặc địa chỉ RDP, admin tự ghi để tiện mở phần mềm remote desktop ngoài
-	LicenseNote string                 `json:"licenseNote"`          // bản quyền Windows/Office/phần mềm máy này, admin tự ghi
+	UpdNote     string    `json:"updNote,omitempty"`
+	UpdAt       time.Time `json:"updAt,omitempty"`
+	RemoteNote  string    `json:"remoteNote"`  // ID TeamViewer/AnyDesk hoặc địa chỉ RDP, admin tự ghi để tiện mở phần mềm remote desktop ngoài
+	LicenseNote string    `json:"licenseNote"` // bản quyền Windows/Office/phần mềm máy này, admin tự ghi
 }
 
 // DauGhi: một đầu ghi camera. IP là mã nhận dạng luôn — một địa chỉ chỉ có một đầu ghi, khỏi đẻ
@@ -75,7 +75,7 @@ type Settings struct {
 	CPU             float64 `json:"cpu"`
 	DiskFreePc      float64 `json:"disk"`
 	OfflineMin      float64 `json:"offline"`
-	OfflineDays     float64 `json:"offlineDays"` // máy không bật quá N ngày thì cảnh báo; 0 = tắt
+	OfflineDays     float64 `json:"offlineDays"`     // máy không bật quá N ngày thì cảnh báo; 0 = tắt
 	EnrollKey       string  `json:"enrollKey"`       // để trống = máy nào cài agent cũng tự đăng ký
 	NoAutoUpdate    bool    `json:"noAutoUpdate"`    // true: không tự cập nhật agent
 	NoMachineAvatar bool    `json:"noMachineAvatar"` // true: máy không được tự đổi ảnh đại diện
@@ -216,6 +216,9 @@ type State struct {
 	UninstAt   time.Time   `json:"uninstAt"`
 	UninstBy   string      `json:"uninstBy"`
 	Chat       []*ChatLine `json:"chat"`
+	// Phiên đăng nhập Console. Khóa là BĂM của token trong cookie, không phải token: bản sao lưu
+	// và file state-*.json đi ra ngoài máy chủ thường xuyên, lọt token là lọt luôn quyền đăng nhập.
+	Sessions map[string]*Session `json:"sessions,omitempty"`
 	// Các lần bật máy [bắt đầu, kết thúc] (giây unix) theo ID máy, xem uptime.go.
 	Uptime map[string][][2]int64 `json:"uptime,omitempty"`
 	// Bộ đếm trang của máy in theo ID thiết bị: mỗi ngày một mốc [đầu ngày, số đếm đầu, số đếm cuối].
@@ -280,9 +283,8 @@ type Server struct {
 	boot    string // thư mục -data lúc khởi động; redirect.txt nằm ở đây
 	st      State
 	live    map[string]*Live
-	sess    map[string]*Session
 	fails   map[string]*failRec
-	failMu  sync.Mutex // riêng cho fails: hLogin phải nhả s.mu trong lúc băm mật khẩu (200k vòng, ~100ms)
+	failMu  sync.Mutex          // riêng cho fails: hLogin phải nhả s.mu trong lúc băm mật khẩu (200k vòng, ~100ms)
 	tok     map[string]*Machine // băm token → máy
 	dirty   bool
 	saveBad bool // lần save gần nhất lỗi (ổ đầy, file bị khóa...): đã ghi log + mở cảnh báo máy chủ
@@ -308,7 +310,7 @@ func NewServer(dir string) (*Server, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	s := &Server{dir: dir, boot: dir, live: map[string]*Live{}, sess: map[string]*Session{}, fails: map[string]*failRec{}, tok: map[string]*Machine{}, blobs: map[string]*Blob{}, screens: map[string]*ScreenSession{}}
+	s := &Server{dir: dir, boot: dir, live: map[string]*Live{}, fails: map[string]*failRec{}, tok: map[string]*Machine{}, blobs: map[string]*Blob{}, screens: map[string]*ScreenSession{}}
 	s.st.Settings = defaultSettings()
 	avatarDir = filepath.Join(dir, "avatars")
 	chatDir = filepath.Join(dir, "chat-files")

@@ -125,6 +125,7 @@ func (s *Server) cond(m *Machine, kind, sev string, on bool, msg string) {
 //   - ghi rõ ai đóng và vì sao, cảnh báo vẫn còn nguyên ở tab "Đã đóng"
 //   - KHÔNG đặt cờ Giu: camera nào không ra hình thật thì lượt đo tới mở lại cảnh báo bình thường
 //   - chạy đúng một lần, có cờ trong Cài đặt
+//
 // Gọi khi đang giữ s.mu.
 func (s *Server) donCanhBaoHinhGia() int {
 	if s.st.Settings.DaDonHinhGia {
@@ -191,9 +192,9 @@ func (s *Server) watchdog() {
 		}
 		s.sweep(now)
 		s.sweepScreens(now)
-		for k, v := range s.sess {
+		for k, v := range s.st.Sessions {
 			if now.After(v.Exp) {
-				delete(s.sess, k)
+				delete(s.st.Sessions, k)
 			}
 		}
 		if now.Sub(lastSave) > time.Minute {

@@ -758,19 +758,21 @@ img.av{display:block}
 .thsx:hover{color:var(--fg)}
 
 /* Trang "Máy in nhiều nhất": mỗi máy một hàng có thanh ngang dài theo số bản in trong kỳ. */
-.tprow{display:grid;grid-template-columns:28px 190px minmax(0,1fr) 78px 54px 76px 70px;gap:12px;align-items:center}
+.tprow{display:grid;grid-template-columns:46px 190px minmax(0,1fr) 54px 76px 70px;gap:12px;align-items:center}
 .tphead{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--faint);font-weight:600}
-.tpno{display:grid;place-items:center;width:26px;height:26px;border-radius:9px;font-size:12px;font-weight:600;background:var(--surface-3);color:var(--muted)}
-.tpno.dau{background:var(--accent);color:#fff}
+.tprow .prn-pick{width:44px;height:38px}
 .tpphu{font-size:10.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tbar{height:30px;border-radius:9px;background:var(--surface-3);overflow:hidden}
-.tbar>i{display:block;height:100%;border-radius:9px;background:var(--accent)}
-.tpso{text-align:right;font-size:12.5px;font-weight:600}
+.tbar{position:relative;height:32px;border-radius:10px;background:var(--surface-3)}
+.tbar>i{display:block;height:100%;border-radius:10px;background:linear-gradient(90deg,#2F6BFF,#5B93FF)}
+.tbar.dau>i{background:linear-gradient(90deg,#1E57F0,#4D86FF)}
+/* Số bản nằm trong thanh khi thanh đủ dài, không thì ngay sau thanh — chữ trắng trên nền xám đọc không ra. */
+.tbar>b{position:absolute;top:0;height:100%;display:flex;align-items:center;font-size:12.5px;font-weight:600;color:var(--text)}
+.tbar>b.trong{color:#fff}
 .tppc{text-align:right;font-size:11.5px;color:var(--muted)}
 .tpbd{text-align:right;font-size:12px;font-weight:600}
 /* Màn hẹp: bỏ thanh ngang, % tổng và đường diễn biến, giữ tên máy với số bản. */
 @media(max-width:860px){
-  .tprow{grid-template-columns:26px minmax(0,1fr) 78px 70px;gap:8px}
-  .tprow>:nth-child(3),.tprow>:nth-child(5),.tprow>:nth-child(6){display:none}
+  .tprow{grid-template-columns:36px minmax(0,1fr) minmax(0,1fr) 58px;gap:8px}
+  .tprow>:nth-child(4),.tprow>:nth-child(5){display:none}
 }
 .tpxu{display:inline-flex}

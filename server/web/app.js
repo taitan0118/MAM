@@ -2701,13 +2701,15 @@ const topBD = (ban, truoc) => {
 // Dùng html: được vì mọi thứ nhét vào đây đều đã qua Number rồi toFixed, không còn chữ của server.
 const topXu = (xu, mau) => {
   const v = (xu || []).map(x => Number(x) || 0);
-  if (v.length < 2) return el('span', {});
+  if (v.length < 2) return el('span', { class: 'tpxu' }); // một ngày thì không có gì để gọi là diễn biến
   const lo = Math.min(...v), hi = Math.max(...v), W = 76, H = 22;
-  const pts = v.map((x, k) => (k * W / (v.length - 1)).toFixed(1) + ','
-    + (hi === lo ? H / 2 : H - 2 - (x - lo) / (hi - lo) * (H - 4)).toFixed(1)).join(' ');
-  return el('span', { class: 'tpxu', html: '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W
-    + '" height="' + H + '" fill="none"><polyline points="' + pts + '" stroke="' + mau
-    + '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>' });
+  const y = x => (hi === lo ? H / 2 : H - 2 - (x - lo) / (hi - lo) * (H - 4)).toFixed(1);
+  const pts = v.map((x, k) => (k * W / (v.length - 1)).toFixed(1) + ',' + y(x)).join(' ');
+  return el('span', { class: 'tpxu', title: t('{0} ngày đo được', v.length),
+    html: '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" fill="none">'
+      + '<polygon points="0,' + H + ' ' + pts + ' ' + W + ',' + H + '" fill="' + mau + '" opacity=".13"/>'
+      + '<polyline points="' + pts + '" stroke="' + mau
+      + '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>' });
 };
 
 function prnXepHang(ds, r) {
@@ -2721,13 +2723,16 @@ function prnXepHang(ds, r) {
   const dong = (p, k) => {
     const rong = dau && dau.kyBan ? Math.max(2, p.kyBan / dau.kyBan * 100) : 0;
     const bd = topBD(p.kyBan, p.banTruoc);
+    // Thanh ngắn quá thì chữ trắng trong thanh không đọc được, lúc đó đẩy số ra ngoài.
+    const trong = rong >= 24;
     return el('div', { class: 'tprow' },
-      el('span', { class: 'tpno' + (k === 0 ? ' dau' : '') }, String(k + 1)),
+      prnOTick(p, PRN.chon.has(p.id)),
       el('div', { style: 'min-width:0' },
         el('button', { class: 'lnk', style: 'font-size:12.5px', onclick: () => prnChiTiet(p, r.list) }, p.name),
         el('div', { class: 'tpphu' }, ((p.groups || []).join(', ') || t('Chưa phân nhóm')) + ' · ' + (p.model || '—'))),
-      el('div', { class: 'tbar' }, el('i', { style: 'width:' + rong + '%' })),
-      el('span', { class: 'mono tpso' }, prnSo(p.kyBan)),
+      el('div', { class: 'tbar' + (k === 0 ? ' dau' : '') },
+        el('i', { style: 'width:' + rong + '%' }),
+        el('b', { class: 'mono' + (trong ? ' trong' : ''), style: trong ? 'right:calc(' + (100 - rong) + '% + 10px)' : 'left:calc(' + rong + '% + 10px)' }, prnSo(p.kyBan))),
       el('span', { class: 'mono tppc' }, (tong ? Math.round(p.kyBan / tong * 1000) / 10 : 0) + '%'),
       topXu(p.xu, bd.mau),
       el('span', { class: 'mono tpbd', style: 'color:' + bd.mau }, bd.txt));
@@ -2737,8 +2742,7 @@ function prnXepHang(ds, r) {
     el('div', {},
       co.length ? el('div', { style: 'display:flex;flex-direction:column;gap:10px' },
         el('div', { class: 'tprow tphead' }, el('span', {}), el('span', {}, 'Máy'), el('span', {}, 'Số bản in ra trong kỳ'),
-          el('span', { class: 'tpso' }, 'Số bản'), el('span', { class: 'tppc' }, '% tổng'), el('span', {}, 'Diễn biến'),
-          el('span', { class: 'tpbd' }, 'So kỳ trước')),
+          el('span', { class: 'tppc' }, '% tổng'), el('span', {}, 'Diễn biến'), el('span', { class: 'tpbd' }, 'So kỳ trước')),
         ...hienTop.map(dong),
         co.length > TOPSO ? el('div', {}, el('button', { class: 'btn', onclick: () => { PRN.het = !PRN.het; render(); } },
           PRN.het ? t('Rút gọn') : t('Hiện tất cả {0} máy', co.length))) : null)

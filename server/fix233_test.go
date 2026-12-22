@@ -11,7 +11,7 @@ import (
 
 // 1.1.140: trang "Máy in nhiều nhất" — xếp hạng theo số bản in ra trong kỳ.
 
-func TestPcXuChiaDeuTheoThoiGian(t *testing.T) {
+func TestPcXuTheoNgayDoDuoc(t *testing.T) {
 	s, err := NewServer(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -20,28 +20,23 @@ func TestPcXuChiaDeuTheoThoiGian(t *testing.T) {
 	s.st.PCount = map[string][][3]int64{}
 	to := time.Now()
 	from := to.AddDate(0, 0, -7)
-	// Hai mốc ở đầu khoảng, một mốc ở cuối: đường phải dồn về hai đầu, giữa bằng 0.
+	// Một mốc ngoài khoảng, ba mốc trong: đường chỉ gồm ba ngày đo được, không chèn 0 cho ngày máy tắt.
 	s.st.PCount["m1"] = [][3]int64{
+		{dauNgay(from) - 3600, 50, 90},
 		{dauNgay(from) + 60, 100, 110},
-		{dauNgay(from) + 120, 110, 115},
+		{dauNgay(from.AddDate(0, 0, 2)) + 60, 110, 115},
 		{to.Unix() - 60, 200, 230},
 	}
-	xu := s.pcXu("m1", from, to, 7)
-	if len(xu) != 7 {
-		t.Fatalf("muốn 7 điểm, có %d", len(xu))
+	xu := s.pcXu("m1", from, to, xuDiem)
+	if len(xu) != 3 {
+		t.Fatalf("muốn 3 ngày đo được, có %d: %v", len(xu), xu)
 	}
-	if xu[0] != 15 {
-		t.Errorf("điểm đầu muốn 15, có %d", xu[0])
+	if xu[0] != 10 || xu[1] != 5 || xu[2] != 30 {
+		t.Errorf("số bản từng ngày sai: %v", xu)
 	}
-	if xu[6] != 30 {
-		t.Errorf("điểm cuối muốn 30, có %d", xu[6])
-	}
-	var giua int64
-	for _, v := range xu[1:6] {
-		giua += v
-	}
-	if giua != 0 {
-		t.Errorf("khoảng giữa không có mốc nào mà ra %d", giua)
+	// Xin ít điểm hơn số ngày thì lấy những ngày gần đây nhất.
+	if g := s.pcXu("m1", from, to, 2); len(g) != 2 || g[0] != 5 || g[1] != 30 {
+		t.Errorf("cắt bớt ngày cũ sai: %v", g)
 	}
 	// Không xin thì không tính, khỏi tốn công cho màn danh sách.
 	if _, co := s.printerView(&NetDev{ID: "m1"}, from, to, false)["xu"]; co {
@@ -60,7 +55,8 @@ func TestApiTraXuVaKyTruoc(t *testing.T) {
 	now := time.Now()
 	s.st.PCount["m1"] = [][3]int64{
 		{dauNgay(now.AddDate(0, 0, -12)) + 60, 0, 40},   // kỳ trước
-		{dauNgay(now.AddDate(0, 0, -3)) + 60, 100, 160}, // kỳ này
+		{dauNgay(now.AddDate(0, 0, -3)) + 60, 100, 140}, // kỳ này
+		{dauNgay(now.AddDate(0, 0, -2)) + 60, 140, 160}, // kỳ này, ngày sau
 	}
 	from, to := now.AddDate(0, 0, -9), now
 	w := httptest.NewRecorder()
@@ -82,7 +78,7 @@ func TestApiTraXuVaKyTruoc(t *testing.T) {
 	if p["banTruoc"].(float64) != 40 {
 		t.Errorf("kỳ trước muốn 40, có %v", p["banTruoc"])
 	}
-	if xu, ok := p["xu"].([]interface{}); !ok || len(xu) != xuDiem {
+	if xu, ok := p["xu"].([]interface{}); !ok || len(xu) != 2 {
 		t.Errorf("thiếu đường diễn biến: %v", p["xu"])
 	}
 }
@@ -114,7 +110,7 @@ func TestConsoleCoTrangMayInNhieuNhat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{".tprow{", ".tpno.dau{", ".tbar>i{", ".tpxu{"} {
+	for _, k := range []string{".tprow{", ".tbar>b{", ".tbar>i{", ".tpxu{"} {
 		if !strings.Contains(string(c), k) {
 			t.Errorf("style.css thiếu %q", k)
 		}

@@ -117,10 +117,21 @@ func (s *Server) accountByUser(u string) *Account {
 	return nil
 }
 
+// bamTok: khóa tra phiên. Cookie giữ token thật, server chỉ giữ băm của nó — đọc được mam.db hay bản
+// sao lưu vẫn không đăng nhập thay người khác được.
+func bamTok(t string) string {
+	b := sha256.Sum256([]byte(t))
+	return hex.EncodeToString(b[:])
+}
+
 func (s *Server) newSession(w http.ResponseWriter, accID string) {
 	t := rid(32)
 	s.mu.Lock()
-	s.sess[t] = &Session{AccID: accID, Exp: time.Now().Add(12 * time.Hour)}
+	if s.st.Sessions == nil {
+		s.st.Sessions = map[string]*Session{}
+	}
+	s.st.Sessions[bamTok(t)] = &Session{AccID: accID, Exp: time.Now().Add(12 * time.Hour)}
+	s.save() // lưu ngay: tắt máy chủ một phút sau khi đăng nhập cũng không mất phiên
 	s.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{Name: "mam_sess", Value: t, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 12 * 3600})
 }
@@ -133,9 +144,10 @@ func (s *Server) whoami(r *http.Request) *Account {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	se := s.sess[c.Value]
+	k := bamTok(c.Value)
+	se := s.st.Sessions[k]
 	if se == nil || time.Now().After(se.Exp) {
-		delete(s.sess, c.Value)
+		delete(s.st.Sessions, k)
 		return nil
 	}
 	a := s.accountByID(se.AccID)
@@ -147,9 +159,9 @@ func (s *Server) whoami(r *http.Request) *Account {
 }
 
 func (s *Server) dropSessionsOf(accID string) {
-	for k, v := range s.sess {
+	for k, v := range s.st.Sessions {
 		if v.AccID == accID {
-			delete(s.sess, k)
+			delete(s.st.Sessions, k)
 		}
 	}
 }
@@ -365,7 +377,7 @@ func (s *Server) hLogin(w http.ResponseWriter, r *http.Request) {
 func (s *Server) hLogout(w http.ResponseWriter, r *http.Request, me *Account) {
 	if c, err := r.Cookie("mam_sess"); err == nil {
 		s.mu.Lock()
-		delete(s.sess, c.Value)
+		delete(s.st.Sessions, bamTok(c.Value))
 		s.mu.Unlock()
 	}
 	http.SetCookie(w, &http.Cookie{Name: "mam_sess", Value: "", Path: "/", MaxAge: -1})

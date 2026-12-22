@@ -46,7 +46,7 @@ const (
 	// Bộ đếm theo từng việc. Chuẩn SNMP chung chỉ có MỘT con số tổng, không nói bản nào là in, bản nào
 	// là photo. Ricoh phơi ra một bảng riêng có TÊN bằng chữ nên đọc được chắc chắn; mấy hãng khác chỉ
 	// có số không có tên, đoán bừa thì ra số sai, thà không hiện.
-	xuDiem = 7 // số điểm của đường diễn biến nhỏ cạnh mỗi máy
+	xuDiem = 12 // nhiều nhất bấy nhiêu ngày trên đường diễn biến nhỏ cạnh mỗi máy
 
 	rootRicohTen = "1.3.6.1.4.1.367.3.2.1.2.19.5.1.5" // tên bộ đếm, ví dụ "Counter:Copy:Total"
 	rootRicohSo  = "1.3.6.1.4.1.367.3.2.1.2.19.5.1.9" // số của bộ đếm cùng hàng
@@ -300,25 +300,24 @@ func (s *Server) pcDaIn(id string, from, to time.Time) (ban int64, ngay int) {
 	return
 }
 
-// pcXu: số bản chia thành n đoạn đều nhau trong khoảng, để Console vẽ đường diễn biến nhỏ cạnh mỗi
-// máy. Chia đều theo thời gian chứ không theo ngày/tuần/tháng: đường này chỉ cần cho thấy máy đang
-// in nhiều lên hay ít đi, không ai đọc giá trị từng điểm.
+// pcXu: số bản của từng NGÀY ĐO ĐƯỢC trong khoảng, nhiều nhất n ngày gần đây, để Console vẽ đường
+// diễn biến nhỏ cạnh mỗi máy. Cố tình không chia đều khoảng thành n đoạn: máy mới theo dõi bốn ngày
+// mà đang xem cả tháng thì phần lớn đoạn rỗng, đường vẽ ra thành một cái gai không nói lên gì.
+// Ngày máy tắt không có mốc nên không có điểm — đúng ý, đừng chèn số 0 vào.
 func (s *Server) pcXu(id string, from, to time.Time, n int) []int64 {
-	out := make([]int64, n)
 	f, tt := dauNgay(from), to.Unix()
-	if n <= 0 || tt <= f {
+	var out []int64
+	if n <= 0 {
 		return out
 	}
-	buoc := float64(tt-f) / float64(n)
 	for _, m := range s.st.PCount[id] {
 		if m[0] < f || m[0] >= tt {
 			continue
 		}
-		i := int(float64(m[0]-f) / buoc)
-		if i >= n {
-			i = n - 1
-		}
-		out[i] += m[2] - m[1]
+		out = append(out, m[2]-m[1])
+	}
+	if len(out) > n {
+		out = out[len(out)-n:]
 	}
 	return out
 }
