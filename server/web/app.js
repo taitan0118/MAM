@@ -2423,7 +2423,7 @@ VIEWS.uptime = async v => {
 // Bộ đếm máy in trả về là TỔNG từ đầu đời, nên cột "đã in (kỳ)" là hiệu hai mốc server tự ghi mỗi ngày.
 // Ngày nào máy tắt thì không có mốc: chỗ đó hiện dấu gạch chứ KHÔNG hiện 0 — không đo được và in 0 bản
 // là hai chuyện khác nhau.
-const PRN = { chon: new Set(), ky: '', from: '', to: '', q: '', hang: '', nhom: '', gop: 'ngay' };
+const PRN = { chon: new Set(), ky: '', from: '', to: '', q: '', hang: '', nhom: '', gop: 'ngay', sx: '', nguoc: false };
 const prnISO = d => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 6e4); return z.toISOString().slice(0, 10); };
 const prnKy = k => {
   const n = new Date();
@@ -2632,11 +2632,43 @@ function prnXepNhom(list) {
   return close;
 }
 
+// Sắp xếp bảng máy in: mỗi cột một cách lấy khoá. Số âm nghĩa là máy không nói được con số đó, nên
+// luôn bị đẩy xuống cuối — sắp tăng dần mà để mấy máy chưa đo được chen lên đầu thì bảng vô dụng.
+const PRNSX = {
+  name: p => p.name || '',
+  model: p => p.model || '',
+  // IP phải so theo số từng nhóm, không thì 172.20.9.5 lại đứng sau 172.20.40.1
+  ip: p => (p.ip || '').split('.').map(x => String(parseInt(x, 10) || 0).padStart(3, '0')).join('.'),
+  counter: p => p.counter,
+  kyBan: p => p.kyNgay ? p.kyBan : -1,
+  conBan: p => p.conBan,
+  // Máy nhiều hộp mực thì tính hộp thấp nhất — cái sắp hết mới là cái phải đi thay
+  muc: p => { const ss = (p.supplies || []).filter(x => x.percent >= 0); return ss.length ? Math.min(...ss.map(x => x.percent)) : -1; },
+  // Tăng dần = tệ trước: mất kết nối, đang lỗi, chưa đo được, đang chạy, rảnh
+  tt: p => p.done && !p.up ? 0 : (p.prAlerts || []).length ? 1 : !p.done || p.counter < 0 ? 2 : (p.prStatus === 'Đang in' || p.lam) ? 3 : 4,
+};
+const prnSapXep = ds => {
+  const lay = PRNSX[PRN.sx];
+  if (!lay) return ds;
+  const chieu = PRN.nguoc ? -1 : 1;
+  return ds.slice().sort((a, b) => {
+    const x = lay(a), y = lay(b);
+    if (typeof x === 'number') return ((x < 0) - (y < 0)) || (x - y) * chieu;
+    return x.localeCompare(y, 'vi') * chieu;
+  });
+};
+// Tiêu đề bấm được: bấm cột khác thì sắp theo cột đó, bấm lại cột đang sắp thì đảo chiều. Dùng nút chứ
+// không phải chữ trơn để bàn phím cũng bấm được.
+const prnTh = (k, nhan, cls) => ({ cls: cls || '', t: el('button', { class: 'thsx', title: 'Bấm để sắp xếp theo cột này',
+  onclick: () => { if (PRN.sx === k) PRN.nguoc = !PRN.nguoc; else { PRN.sx = k; PRN.nguoc = false; } render(); } },
+  nhan, PRN.sx === k ? (PRN.nguoc ? ' \u25BC' : ' \u25B2') : null) });
+
 VIEWS.printers = async v => {
   if (!PRN.to) { PRN.ky = 'thang'; [PRN.from, PRN.to] = prnKy('thang'); }
   const ids = [...PRN.chon];
   const [r, qua] = await Promise.all([api('GET', '/api/printers?from=' + PRN.from + '&to=' + PRN.to + '&gop=' + PRN.gop + (ids.length ? '&ids=' + encodeURIComponent(ids.join(',')) : '')
-      + (PRN.nhom ? '&group=' + encodeURIComponent(PRN.nhom) : '')),
+      + (PRN.nhom ? '&group=' + encodeURIComponent(PRN.nhom) : '')
+      + (PRN.hang ? '&hang=' + encodeURIComponent(PRN.hang) : '')),
     api('GET', '/api/printers/qua?from=' + PRN.from + '&to=' + PRN.to)]);
   const list = r.list;
   ids.forEach(id => { if (!list.some(p => p.id === id)) PRN.chon.delete(id); }); // máy đã bị xóa thì bỏ khỏi danh sách chọn
@@ -2680,7 +2712,7 @@ VIEWS.printers = async v => {
       ? t('Đang chọn {0} máy — thống kê bên dưới chỉ tính mấy máy này.', PRN.chon.size)
       : t('Chưa chọn máy nào — tick vào máy để lọc thống kê theo máy đó.'))));
 
-  const rows = hien.map(p => {
+  const rows = prnSapXep(hien).map(p => {
     const on = PRN.chon.has(p.id);
     return el('tr', { style: on ? 'background:var(--surface-2)' : '' },
       el('td', {}, prnOTick(p, on)),
@@ -2698,11 +2730,13 @@ VIEWS.printers = async v => {
   });
   v.append(el('div', { style: 'margin-top:10px' }, card('Máy in & máy photo',
     'bộ đếm là tổng số bản từ đầu đời máy; bấm tên máy in để xem chi tiết và đổi tên',
-    table([{ t: ' ', cls: '' }, 'Máy', 'Model', 'IP', { t: 'Bộ đếm', cls: 'r' }, { t: 'Đã in (kỳ)', cls: 'r' }, { t: 'Còn in được', cls: 'r' }, 'Mực', 'Tình trạng'], rows,
+    table([{ t: ' ', cls: '' }, prnTh('name', 'Máy'), prnTh('model', 'Model'), prnTh('ip', 'IP'), prnTh('counter', 'Bộ đếm', 'r'),
+      prnTh('kyBan', 'Đã in (kỳ)', 'r'), prnTh('conBan', 'Còn in được', 'r'), prnTh('muc', 'Mực'), prnTh('tt', 'Tình trạng')], rows,
       'Chưa có máy in nào — bấm Quét tìm máy in ở trên, hoặc bỏ bớt ô tìm kiếm nếu đang lọc.'))));
 
   v.append(el('div', { style: 'margin-top:12px' }, card('Số bản đã in',
-    (PRN.chon.size ? t('{0} máy đang chọn', PRN.chon.size) : PRN.nhom ? t('bộ phận {0}', PRN.nhom) : t('tất cả máy in')) + ' · ' + r.from + ' → ' + r.to,
+    (PRN.chon.size ? t('{0} máy đang chọn', PRN.chon.size) : PRN.nhom ? t('bộ phận {0}', PRN.nhom) : t('tất cả máy in'))
+    + (PRN.hang ? ' · ' + t('hãng {0}', PRN.hang) : '') + ' · ' + r.from + ' → ' + r.to,
     prnBieuDo(r.cot || []),
     segBar([['ngay', 'Theo ngày'], ['tuan', 'Theo tuần'], ['thang', 'Theo tháng'], ['nam', 'Theo năm']], PRN.gop, k => { PRN.gop = k; render(); }))));
 

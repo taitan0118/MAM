@@ -752,3 +752,7 @@ img.av{display:block}
 .prn-pick.on{border-color:var(--accent);background:var(--surface-2)}
 .prn-pick.on::after{content:"";position:absolute;right:-5px;top:-5px;width:17px;height:17px;border-radius:50%;
   background:var(--accent) url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6'/%3E%3C/svg%3E") center/11px no-repeat}
+
+/* Tiêu đề cột bấm được để sắp xếp. Nút để bấm được cả bằng bàn phím; chữ lấy hết từ th nên nhìn y như cũ. */
+.thsx{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;white-space:nowrap}
+.thsx:hover{color:var(--fg)}

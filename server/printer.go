@@ -424,6 +424,7 @@ func (s *Server) hPrinters(w http.ResponseWriter, r *http.Request, me *Account) 
 	}
 	// Biểu đồ tính theo bộ phận đang lọc. Danh sách máy vẫn trả đủ để Console dựng ô chọn bộ phận.
 	nhom := strings.TrimSpace(q.Get("group"))
+	hang := strings.TrimSpace(q.Get("hang"))
 	chon := map[string]bool{}
 	for _, id := range strings.Split(q.Get("ids"), ",") {
 		if id = strings.TrimSpace(id); id != "" {
@@ -440,7 +441,7 @@ func (s *Server) hPrinters(w http.ResponseWriter, r *http.Request, me *Account) 
 			continue
 		}
 		ds = append(ds, s.printerView(d, from, to))
-		if (len(chon) == 0 || chon[d.ID]) && (nhom == "" || coNhom(d, nhom)) {
+		if (len(chon) == 0 || chon[d.ID]) && (nhom == "" || coNhom(d, nhom)) && (hang == "" || hangMay(d) == hang) {
 			ids = append(ids, d.ID)
 		}
 	}
@@ -450,6 +451,18 @@ func (s *Server) hPrinters(w http.ResponseWriter, r *http.Request, me *Account) 
 		"from": from.Format("2006-01-02"),
 		"to":   to.AddDate(0, 0, -1).Format("2006-01-02"),
 	})
+}
+
+// hangMay: hãng của máy in — từ đầu tiên trong model, hệt cách Console gom ô chọn hãng. Hai nơi phải
+// cắt giống nhau, không thì lọc ra số không khớp với cái người ta vừa chọn.
+func hangMay(d *NetDev) string {
+	if d.Pr == nil {
+		return ""
+	}
+	if f := strings.Fields(d.Pr.Model); len(f) > 0 {
+		return f[0]
+	}
+	return ""
 }
 
 // khoangNgay: đọc ?from=&to= (YYYY-MM-DD, giờ máy chủ, GỒM cả ngày cuối). Mặc định: từ đầu tháng tới nay.
