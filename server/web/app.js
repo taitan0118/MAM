@@ -280,7 +280,9 @@ async function enter() {
 }
 function tick() {
   if (me && !document.hidden) refreshBadges();
-  if (document.hidden || $('.modal-back') || !me || me.mustChange) return;
+  // .rp-pop = đang mở lịch chọn khoảng ngày. Vẽ lại là nó bay mất giữa lúc đang chọn —
+  // đúng cái đại ca kêu 'nó cứ tự động tắt'.
+  if (document.hidden || $('.modal-back') || $('.rp-pop') || !me || me.mustChange) return;
   // tab Tiến trình/Ổ cứng nạp dữ liệu theo yêu cầu: làm mới tự động sẽ xóa kết quả vừa lấy
   if (route.view === 'chat' && (document.activeElement || {}).tagName === 'TEXTAREA' && document.activeElement.value) return;
   // đang mở một ô chọn thì đừng vẽ lại: danh sách xổ xuống sẽ bị đóng ngay giữa lúc chọn
@@ -2463,8 +2465,10 @@ const prnHang = m => (m || '').trim().split(/\s+/)[0] || '';
 // trăm thì để trống, KHÔNG quy phần trăm ra số bản vì mỗi máy một định mức.
 const prnConMau = n => n < 500 ? 'var(--crit)' : n < 2000 ? 'var(--warn)' : 'var(--good)';
 const prnCon = p => p.conBan >= 0
-  ? el('span', { style: 'color:' + prnConMau(p.conBan) + ';font-weight:600' }, prnSo(p.conBan))
-  : el('span', { style: 'color:var(--faint)', title: t('Máy này chỉ báo phần trăm, không báo số bản còn in được') }, '—');
+  ? el('span', { style: 'color:' + prnConMau(p.conBan) + (p.conUoc ? ';opacity:.8' : ';font-weight:600'),
+      title: p.conUoc ? t('Số ước lượng: phần trăm mực còn lại nhân với số bản mỗi hộp mực đã khai. Máy không tự báo số này.') : '' },
+      (p.conUoc ? '≈ ' : '') + prnSo(p.conBan))
+  : el('span', { style: 'color:var(--faint)', title: t('Máy này chỉ báo phần trăm. Khai số bản mỗi hộp mực trong khung chi tiết là có số ước lượng.') }, '—');
 
 // Mực: máy nào báo phần trăm thì vẽ thanh, máy nào chỉ nói "còn dùng được" thì ghi chữ. Brother không
 // báo phần trăm mực, nên ép nó thành số là bịa.
@@ -2595,6 +2599,22 @@ function prnLichSuLoi(id) {
 }
 
 // Chi tiết một máy in: số liệu máy đó, mực, lỗi và biểu đồ riêng của nó trong khoảng đang xem.
+// Khai một hộp mực của MODEL này in được bao nhiêu bản. Máy Ricoh và HP chỉ báo phần trăm mực, có
+// số này mới ước lượng được "còn in được". Khai theo model nên cả chục máy cùng model ăn theo.
+function prnKhaiMuc(d) {
+  const o = el('input', { class: 'input', type: 'number', min: '0', step: '100', style: 'max-width:120px',
+    value: d.mucHop > 0 ? String(d.mucHop) : '', placeholder: t('ví dụ 17000') });
+  const nut = el('button', { class: 'btn', onclick: async () => {
+    try {
+      await api('POST', '/api/printers/' + d.id + '/muc', { ban: Number(o.value) || 0 });
+      toast(t('Đã lưu cho model {0}', d.model || ''));
+      render(true);
+    } catch (e) { fail(e); }
+  } }, t('Lưu'));
+  return el('span', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, o, nut,
+    el('span', { style: 'color:var(--faint);font-size:11.5px' }, t('bản · khai theo model, để trống là bỏ')));
+}
+
 async function prnChiTiet(p, list) {
   const than = el('div', {}, el('div', { class: 'empty' }, t('Đang đọc…')));
   modal(p.name, than, [{ label: t('Đóng'), on: c => c() }], true);
@@ -2620,7 +2640,10 @@ async function prnChiTiet(p, list) {
         dong('Nhóm', (d.groups || []).join(', ') || t('Chưa phân nhóm')),
         dong('Bộ đếm từ đầu đời máy', d.counter >= 0 ? prnSo(d.counter) + ' ' + t('bản') : t('chưa đọc được')),
         dong('Đã in trong khoảng đang xem', d.kyNgay ? prnSo(d.kyBan) + ' ' + t('bản') : '—'),
-        dong('Còn in được', d.conBan >= 0 ? el('span', { style: 'color:' + prnConMau(d.conBan) + ';font-weight:600' }, prnSo(d.conBan) + ' ' + t('bản')) : t('máy không báo'))),
+        dong('Còn in được', d.conBan >= 0
+          ? el('span', { style: 'color:' + prnConMau(d.conBan) + ';font-weight:600' }, (d.conUoc ? '≈ ' : '') + prnSo(d.conBan) + ' ' + t('bản') + (d.conUoc ? ' ' + t('(ước lượng)') : ''))
+          : t('máy không báo')),
+        canWrite() ? dong('Một hộp mực in được', prnKhaiMuc(d)) : null),
       prnAnh(d)),
     prnViec(d),
     el('div', { style: 'margin-top:12px' }, el('div', { style: 'font-weight:600;margin-bottom:6px' }, t('Mực và trống')), prnMuc(d)),

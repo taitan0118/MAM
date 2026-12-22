@@ -98,7 +98,7 @@ func TestConBanKhongBanKhacVoiKhongBao(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, can := range []string{"const prnCon = p => p.conBan >= 0", "p.conBan >= 0 && p.conBan < 2000", "d.conBan >= 0 ?"} {
+	for _, can := range []string{"const prnCon = p => p.conBan >= 0", "p.conBan >= 0 && p.conBan < 2000", "d.conBan >= 0"} {
 		if !strings.Contains(string(app), can) {
 			t.Errorf("app.js thiếu %q", can)
 		}

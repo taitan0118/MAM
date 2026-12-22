@@ -6,7 +6,9 @@ package main
 // Console phải hỏi người dùng trước khi bấm.
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"strings"
@@ -87,6 +89,8 @@ func (s *Server) hPrinterSub(w http.ResponseWriter, r *http.Request, me *Account
 		s.hPrinterLoi(w, r, me)
 	case strings.HasSuffix(duong, "/test"):
 		s.hPrinterTest(w, r, me)
+	case strings.HasSuffix(duong, "/muc"):
+		s.hPrinterMuc(w, r, me)
 	default:
 		jerr(w, 404, "Không có đường dẫn này")
 	}
@@ -139,4 +143,54 @@ func (s *Server) hPrinterTest(w http.ResponseWriter, r *http.Request, me *Accoun
 	}
 	s.auditBy(me, r, "Máy in", "Gửi trang in thử tới "+ban.Name+" ("+dia+")", ban.ID, false)
 	jok(w, map[string]interface{}{"ok": true, "cong": cong})
+}
+
+// POST /api/printers/{id}/muc {"ban": 17000} — khai một hộp mực của MODEL này in được bao nhiêu bản,
+// để ước lượng "còn in được" cho máy chỉ báo phần trăm. ban = 0 là bỏ khai.
+func (s *Server) hPrinterMuc(w http.ResponseWriter, r *http.Request, me *Account) {
+	if r.Method != "POST" {
+		jerr(w, 405, "Phương thức không hỗ trợ")
+		return
+	}
+	if me.Role == "view" {
+		jerr(w, 403, "Tài khoản chỉ xem không sửa được")
+		return
+	}
+	var in struct {
+		Ban int64 `json:"ban"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<12)).Decode(&in); err != nil {
+		jerr(w, 400, "Dữ liệu gửi lên không đọc được")
+		return
+	}
+	if in.Ban < 0 || in.Ban > 10000000 {
+		jerr(w, 400, "Số bản mỗi hộp mực phải từ 0 tới 10.000.000")
+		return
+	}
+	id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/printers/"), "/muc")
+	s.mu.Lock()
+	var model string
+	for _, x := range s.st.Devices {
+		if x.ID == id && x.Kind == "printer" && x.Pr != nil {
+			model = x.Pr.Model
+		}
+	}
+	if model == "" {
+		s.mu.Unlock()
+		jerr(w, 404, "Chưa đọc được model của máy này")
+		return
+	}
+	if s.st.PrMuc == nil {
+		s.st.PrMuc = map[string]int64{}
+	}
+	mid := prModelID(model)
+	if in.Ban == 0 {
+		delete(s.st.PrMuc, mid)
+	} else {
+		s.st.PrMuc[mid] = in.Ban
+	}
+	s.save()
+	s.mu.Unlock()
+	s.auditBy(me, r, "Máy in", T("Khai hộp mực model ")+model+": "+itoa(int(in.Ban)), model, false)
+	jok(w, map[string]interface{}{"ok": true, "model": model, "ban": in.Ban})
 }

@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-const Version = "1.1.144"
+const Version = "1.1.145"
 
 //go:embed web
 var webFS embed.FS
@@ -227,6 +227,7 @@ func main() {
 	go s.watchdog()
 	go s.schedLoop()
 	go s.devLoop()
+	go s.prFindLoop() // tự tìm máy in mới trong dải đã có máy in, xem prfind.go
 	srv := &http.Server{Addr: *addr, Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second}
 	log.Printf(T("MAM Server %s · dữ liệu: %s · lắng nghe %s"), Version, *dir, *addr)
 	if *cert != "" && *key != "" {

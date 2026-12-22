@@ -216,6 +216,10 @@ type State struct {
 	UninstAt   time.Time   `json:"uninstAt"`
 	UninstBy   string      `json:"uninstBy"`
 	Chat       []*ChatLine `json:"chat"`
+	// Số bản in được của MỘT hộp mực đầy, do người quản trị khai, theo mã model (prModelID).
+	// Máy Ricoh và HP chỉ báo mực theo phần trăm; có số này thì Console ƯỚC LƯỢNG được còn in
+	// được bao nhiêu bản. Khai một lần là cả chục máy cùng model đều có.
+	PrMuc map[string]int64 `json:"prMuc,omitempty"`
 	// Phiên đăng nhập Console. Khóa là BĂM của token trong cookie, không phải token: bản sao lưu
 	// và file state-*.json đi ra ngoài máy chủ thường xuyên, lọt token là lọt luôn quyền đăng nhập.
 	Sessions map[string]*Session `json:"sessions,omitempty"`

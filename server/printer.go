@@ -427,8 +427,7 @@ func (s *Server) printerView(d *NetDev, from, to time.Time, xu bool) map[string]
 		}
 		v["counter"] = p.Counter
 		v["supplies"] = p.Supplies
-		// Còn in được bao nhiêu bản: lấy mục cạn nhất trong các mục máy báo bằng số bản. Máy chỉ báo
-		// phần trăm (HP, Ricoh) thì không có số này — đừng quy từ phần trăm ra, sẽ là số bịa.
+		// Còn in được bao nhiêu bản: lấy mục cạn nhất trong các mục máy báo bằng số bản.
 		con := -1
 		for _, x := range p.Supplies {
 			if x.ConBan >= 0 && (con < 0 || x.ConBan < con) {
@@ -437,7 +436,21 @@ func (s *Server) printerView(d *NetDev, from, to time.Time, xu bool) map[string]
 		}
 		if con >= 0 {
 			v["conBan"] = con
+		} else if hop := s.st.PrMuc[prModelID(p.Model)]; hop > 0 {
+			// Máy chỉ báo phần trăm (Ricoh, HP). Có người khai một hộp mực in được bao nhiêu bản thì
+			// nhân ra — nhưng phải nói rõ đây là SỐ ƯỚC LƯỢNG, Console hiện kèm dấu ≈.
+			pc := -1
+			for _, x := range p.Supplies {
+				if x.Percent >= 0 && laMuc(x.Name) && (pc < 0 || x.Percent < pc) {
+					pc = x.Percent
+				}
+			}
+			if pc >= 0 {
+				v["conBan"] = int(hop * int64(pc) / 100)
+				v["conUoc"] = true
+			}
 		}
+		v["mucHop"] = s.st.PrMuc[prModelID(p.Model)]
 		v["prAlerts"] = p.Alerts
 	} else {
 		// Chưa hỏi được SNMP: nói rõ là CHƯA ĐỌC ĐƯỢC chứ không phải bộ đếm bằng 0.
@@ -511,6 +524,16 @@ func (s *Server) pcMocDau() string {
 
 // hangMay: hãng của máy in — từ đầu tiên trong model, hệt cách Console gom ô chọn hãng. Hai nơi phải
 // cắt giống nhau, không thì lọc ra số không khớp với cái người ta vừa chọn.
+// laMuc: mục này có phải hộp mực không. Hộp mực hết là máy ngừng in; trống (drum), hộp thải
+// (waste) và lô sấy (fuser) hết thì máy vẫn in tiếp một thời gian, lấy chúng ra ước lượng là sai.
+func laMuc(ten string) bool {
+	t := strings.ToLower(ten)
+	if strings.Contains(t, "waste") {
+		return false
+	}
+	return strings.Contains(t, "toner") || strings.Contains(t, "cartridge") || strings.Contains(t, "ink")
+}
+
 func hangMay(d *NetDev) string {
 	if d.Pr == nil {
 		return ""
