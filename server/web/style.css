@@ -756,5 +756,3 @@ img.av{display:block}
 /* Tiêu đề cột bấm được để sắp xếp. Nút để bấm được cả bằng bàn phím; chữ lấy hết từ th nên nhìn y như cũ. */
 .thsx{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;white-space:nowrap}
 .thsx:hover{color:var(--fg)}
-/* Nút chuyển tháng khi đã chạm mốc cho phép: tắt hẳn, thay vì để bấm sang một lưới xám hết. */
-.rp-nav:disabled{opacity:.35;cursor:not-allowed}

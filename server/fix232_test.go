@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// 1.1.137: bộ chọn khoảng ngày — xem được tháng trước, không tắt oan mấy ngày cuối tháng.
+// 1.1.139: bộ chọn khoảng ngày — xem được tháng trước, và KHÔNG tắt ngày nào nữa.
 
-func TestBoChonNgayKhongTatOan(t *testing.T) {
+func TestBoChonNgayKhongTatGiHet(t *testing.T) {
 	js, err := os.ReadFile("web/app.js")
 	if err != nil {
 		t.Fatal(err)
@@ -24,9 +24,14 @@ func TestBoChonNgayKhongTatOan(t *testing.T) {
 	if !strings.Contains(than, "'Tháng trước', dauThg(-1), cuoiThg(-1)") {
 		t.Error("thiếu mốc Tháng trước")
 	}
-	// Nút sang tháng sau phải TẮT khi tháng kế đã vượt mốc, chứ không để bấm sang một lưới xám hết.
-	if !strings.Contains(than, "nav(1, 'Tháng sau', 'M9 5l7 7-7 7', !!opts.max") {
-		t.Error("nút Tháng sau không tắt khi hết phạm vi")
+	// Không còn mốc chặn: ngày nào cũng chọn được, tháng nào cũng đi tới được. Chặn ngày tương lai chỉ
+	// tổ làm người dùng tưởng hỏng — chọn "01/12 → 31/12" là chuyện thường, ngày chưa tới thì không
+	// có số chứ không phải lỗi.
+	if strings.Contains(s, "opts.max") {
+		t.Error("vẫn còn mốc chặn ngày trong bộ chọn")
+	}
+	if strings.Contains(than, "disabled:") {
+		t.Error("bộ chọn ngày không được tắt nút nào")
 	}
 	// Mở lại popup phải quay về đúng khoảng đang áp dụng. Trước đây s/e/picking giữ nguyên sau khi
 	// bấm dở một ngày rồi đóng ngang, nên lần mở sau lịch hiện một khoảng khác hẳn chữ trên nút.
@@ -36,27 +41,5 @@ func TestBoChonNgayKhongTatOan(t *testing.T) {
 	}
 	if !strings.Contains(than[j:j+320], "picking = false") {
 		t.Error("open() phải đặt lại khoảng đang chọn")
-	}
-}
-
-func TestMayInChonDuocHetThangNay(t *testing.T) {
-	js, err := os.ReadFile("web/app.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := string(js)
-	// Chọn "01/12 → 31/12" là chuyện thường; cắt ngang ở hôm nay làm mấy ngày cuối tháng bị tắt.
-	if !strings.Contains(s, "max: prnCuoiThang()") {
-		t.Error("bộ chọn ngày máy in vẫn cắt ngang ở hôm nay")
-	}
-	if strings.Contains(s, "max: prnISO(new Date())") {
-		t.Error("còn sót mốc cũ cắt ở hôm nay")
-	}
-	css, err := os.ReadFile("web/style.css")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(css), ".rp-nav:disabled") {
-		t.Error("style.css thiếu kiểu cho nút chuyển tháng đã tắt")
 	}
 }
