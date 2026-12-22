@@ -756,3 +756,21 @@ img.av{display:block}
 /* Tiêu đề cột bấm được để sắp xếp. Nút để bấm được cả bằng bàn phím; chữ lấy hết từ th nên nhìn y như cũ. */
 .thsx{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;white-space:nowrap}
 .thsx:hover{color:var(--fg)}
+
+/* Trang "Máy in nhiều nhất": mỗi máy một hàng có thanh ngang dài theo số bản in trong kỳ. */
+.tprow{display:grid;grid-template-columns:28px 190px minmax(0,1fr) 78px 54px 76px 70px;gap:12px;align-items:center}
+.tphead{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--faint);font-weight:600}
+.tpno{display:grid;place-items:center;width:26px;height:26px;border-radius:9px;font-size:12px;font-weight:600;background:var(--surface-3);color:var(--muted)}
+.tpno.dau{background:var(--accent);color:#fff}
+.tpphu{font-size:10.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbar{height:30px;border-radius:9px;background:var(--surface-3);overflow:hidden}
+.tbar>i{display:block;height:100%;border-radius:9px;background:var(--accent)}
+.tpso{text-align:right;font-size:12.5px;font-weight:600}
+.tppc{text-align:right;font-size:11.5px;color:var(--muted)}
+.tpbd{text-align:right;font-size:12px;font-weight:600}
+/* Màn hẹp: bỏ thanh ngang, % tổng và đường diễn biến, giữ tên máy với số bản. */
+@media(max-width:860px){
+  .tprow{grid-template-columns:26px minmax(0,1fr) 78px 70px;gap:8px}
+  .tprow>:nth-child(3),.tprow>:nth-child(5),.tprow>:nth-child(6){display:none}
+}
+.tpxu{display:inline-flex}

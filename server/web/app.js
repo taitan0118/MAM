@@ -32,6 +32,7 @@ const ICONS = {
   discover: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
   devices: '<rect x="2" y="7" width="13" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3z"/>',
   printers: '<path d="M7 8V3h10v5M7 18H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 15h10v6H7z"/>',
+  prntop: '<path d="M4 20V9M10 20V4M16 20v-7M22 20H2"/>',
   net: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
   report: '<path d="M4 20V10M11 20V4M18 20v-7"/>',
   uptime: '<path d="M12 3v8"/><path d="M7 6.3a8 8 0 1010 0"/>',
@@ -216,13 +217,13 @@ function forceChange() {
 }
 
 /* ---------- khung ứng dụng ---------- */
-const NAV = [['overview', 'Tổng quan'], ['alerts', 'Cảnh báo'], ['requests', 'Yêu cầu hỗ trợ'], ['chat', 'Chat với máy'], ['machines', 'Máy'], ['groups', 'Nhóm máy'], ['devices', 'Thiết bị mạng'], ['printers', 'Máy in & máy photo'], ['policy', 'Chính sách'], ['security', 'Bảo mật & bản vá'], ['discover', 'Phát hiện máy'], ['net', 'Qua Internet'], ['inventory', 'Kiểm kê'], ['report', 'Báo cáo'], ['uptime', 'Thời gian hoạt động'], ['accounts', 'Tài khoản'], ['audit', 'Nhật ký thao tác'], ['settings', 'Cài đặt']];
+const NAV = [['overview', 'Tổng quan'], ['alerts', 'Cảnh báo'], ['requests', 'Yêu cầu hỗ trợ'], ['chat', 'Chat với máy'], ['machines', 'Máy'], ['groups', 'Nhóm máy'], ['devices', 'Thiết bị mạng'], ['printers', 'Máy in & máy photo'], ['prntop', 'Máy in nhiều nhất'], ['policy', 'Chính sách'], ['security', 'Bảo mật & bản vá'], ['discover', 'Phát hiện máy'], ['net', 'Qua Internet'], ['inventory', 'Kiểm kê'], ['report', 'Báo cáo'], ['uptime', 'Thời gian hoạt động'], ['accounts', 'Tài khoản'], ['audit', 'Nhật ký thao tác'], ['settings', 'Cài đặt']];
 const TITLES = {
   overview: ['Tổng quan', 'Toàn hệ thống · cập nhật trực tiếp'], machines: ['Máy', 'Danh sách, lọc, ra lệnh'], detail: ['Chi tiết máy', ''],
   groups: ['Nhóm máy', 'Sắp xếp máy theo khu vực hoặc phòng ban'], alerts: ['Cảnh báo', 'Nhiệt độ, CPU, ổ cứng, mất kết nối'],
   chat: ['Chat với máy', 'Nhắn hai chiều với người ngồi máy, hiện ngay trong cửa sổ MAM'], requests: ['Yêu cầu hỗ trợ', 'Người ngồi máy gửi lên từ cửa sổ MAM'], policy: ['Chính sách', 'USB, chặn web/ứng dụng, giờ dùng máy theo nhóm'],
   inventory: ['Kiểm kê', 'Phần cứng và ổ cứng từng máy'], security: ['Bảo mật & bản vá', 'Diệt virus và Windows Update — chỉ xem'],
-  discover: ['Phát hiện máy', 'Quét mạng LAN tìm máy chưa cài agent'], devices: ['Thiết bị mạng', 'Camera, máy chấm công, switch — thiết bị không cài được agent'], printers: ['Máy in & máy photo', 'Bộ đếm, mực và lỗi của máy in nối mạng'], net: ['Qua Internet', 'Dùng Console khi không ở trong mạng công ty'],
+  discover: ['Phát hiện máy', 'Quét mạng LAN tìm máy chưa cài agent'], devices: ['Thiết bị mạng', 'Camera, máy chấm công, switch — thiết bị không cài được agent'], printers: ['Máy in & máy photo', 'Bộ đếm, mực và lỗi của máy in nối mạng'], prntop: ['Máy in nhiều nhất', 'Xếp hạng theo số bản in ra trong kỳ'], net: ['Qua Internet', 'Dùng Console khi không ở trong mạng công ty'],
   report: ['Báo cáo', 'Tổng hợp theo khoảng thời gian, xuất CSV'], uptime: ['Thời gian hoạt động', 'Máy bật lúc nào, tắt lúc nào, tổng bao nhiêu giờ'],
   accounts: ['Tài khoản', 'Ai được vào Console'], audit: ['Nhật ký thao tác', 'Ai làm gì, lúc nào, từ máy nào'], settings: ['Cài đặt', 'Ngưỡng cảnh báo, thông báo, sao lưu, cách cài agent']
 };
@@ -2668,6 +2669,104 @@ const prnSapXep = ds => {
 const prnTh = (k, nhan, cls) => ({ cls: cls || '', t: el('button', { class: 'thsx', title: 'Bấm để sắp xếp theo cột này',
   onclick: () => { if (PRN.sx === k) PRN.nguoc = !PRN.nguoc; else { PRN.sx = k; PRN.nguoc = false; } render(); } },
   nhan, PRN.sx === k ? (PRN.nguoc ? ' \u25BC' : ' \u25B2') : null) });
+
+/* ---------- Máy in nhiều nhất ---------- */
+// Xếp theo SỐ BẢN IN RA TRONG KỲ (hiệu bộ đếm đầu kỳ và cuối kỳ), không phải bộ đếm từ đầu đời máy —
+// máy mua lâu năm lúc nào cũng có bộ đếm to, xếp theo nó thì bảng đứng yên quanh năm.
+const TOP = { ky: 'thang', from: '', to: '', nhom: '', hang: '', het: false };
+const TOPSO = 10; // hiện bấy nhiêu máy, còn lại giấu sau một nút: 37 dòng thanh ngang thì rối mắt
+
+// So với kỳ trước. Kỳ trước không có số thì đừng vẽ phần trăm — chia cho 0 ra vô nghĩa.
+const topBD = (ban, truoc) => {
+  if (!truoc) return { txt: '—', mau: 'var(--faint)' };
+  const p = Math.round((ban - truoc) / truoc * 100);
+  return { txt: (p > 0 ? '+' : '') + p + '%', mau: p > 0 ? 'var(--accent)' : p < 0 ? 'var(--warn)' : 'var(--muted)' };
+};
+
+// Đường diễn biến nhỏ. Chỉ cho thấy máy đang in nhiều lên hay ít đi, không ai đọc giá trị từng điểm.
+// Dùng html: được vì mọi thứ nhét vào đây đều đã qua Number rồi toFixed, không còn chữ của server.
+const topXu = (xu, mau) => {
+  const v = (xu || []).map(x => Number(x) || 0);
+  if (v.length < 2) return el('span', {});
+  const lo = Math.min(...v), hi = Math.max(...v), W = 76, H = 22;
+  const pts = v.map((x, i) => (i * W / (v.length - 1)).toFixed(1) + ','
+    + (hi === lo ? H / 2 : H - 2 - (x - lo) / (hi - lo) * (H - 4)).toFixed(1)).join(' ');
+  return el('span', { class: 'tpxu', html: '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W
+    + '" height="' + H + '" fill="none"><polyline points="' + pts + '" stroke="' + mau
+    + '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>' });
+};
+
+VIEWS.prntop = async v => {
+  if (!TOP.to) [TOP.from, TOP.to] = prnKy(TOP.ky || 'thang');
+  const r = await api('GET', '/api/printers?xu=1&from=' + TOP.from + '&to=' + TOP.to);
+  const hangs = [...new Set(r.list.map(p => prnHang(p.model)).filter(Boolean))].sort();
+  if (TOP.hang && !hangs.includes(TOP.hang)) TOP.hang = '';
+  const list = r.list.filter(p => (!TOP.nhom || (p.groups || []).includes(TOP.nhom))
+    && (!TOP.hang || prnHang(p.model) === TOP.hang));
+  // Máy cả kỳ không đo được bộ đếm lần nào (tắt suốt, hoặc mới khai) thì không lên bảng: số 0 của nó
+  // không phải "không in", mà là "không biết".
+  const co = list.filter(p => p.kyNgay && p.kyBan > 0).sort((a, b) => b.kyBan - a.kyBan);
+  const tong = co.reduce((x, p) => x + p.kyBan, 0);
+  const ngay = Math.max(1, Math.round((pdate(TOP.to) - pdate(TOP.from)) / 864e5) + 1);
+  const dau = co[0];
+  const hien = TOP.het ? co : co.slice(0, TOPSO);
+
+  v.append(el('div', { class: 'kpis' },
+    kpi(t('Tổng số bản đã in'), 'var(--accent)', prnSo(tong),
+      co.length ? t('{0} máy có in trong kỳ', co.length) : t('chưa máy nào đo được bộ đếm')),
+    kpi(t('Máy in nhiều nhất'), 'var(--good)', dau ? prnSo(dau.kyBan) : '—', dau ? dau.name : ''),
+    kpi(t('Trung bình mỗi máy'), 'var(--warn)', co.length ? prnSo(Math.round(tong / co.length)) : '—', t('tính trên máy có in')),
+    kpi(t('Trung bình mỗi ngày'), 'var(--muted)', prnSo(Math.round(tong / ngay)), t('cả công ty'))));
+
+  v.append(el('div', { class: 'filters', style: 'margin-top:12px' },
+    el('div', { class: 'seg' }, [['ngay', 'Hôm nay'], ['tuan', 'Tuần này'], ['thang', 'Tháng này'], ['nam', 'Năm nay']].map(([k, l]) =>
+      el('button', { class: TOP.ky === k ? 'on' : '', onclick: () => { TOP.ky = k; [TOP.from, TOP.to] = prnKy(k); render(); } }, l))),
+    rangePicker(TOP.from, TOP.to, (a, b) => { TOP.ky = ''; TOP.from = a; TOP.to = b; render(); }, { clearable: false }),
+    select([['', t('Tất cả các hãng')]].concat(hangs.map(h => [h, h])), TOP.hang, x => { TOP.hang = x; render(); }),
+    select([['', t('Tất cả bộ phận')]].concat(prnNhom(r.list).map(g => [g, g])), TOP.nhom, x => { TOP.nhom = x; render(); })));
+
+  const dong = (p, i) => {
+    const rong = dau && dau.kyBan ? Math.max(2, p.kyBan / dau.kyBan * 100) : 0;
+    const bd = topBD(p.kyBan, p.banTruoc);
+    return el('div', { class: 'tprow' },
+      el('span', { class: 'tpno' + (i === 0 ? ' dau' : '') }, String(i + 1)),
+      el('div', { style: 'min-width:0' },
+        el('button', { class: 'lnk', style: 'font-size:12.5px', onclick: () => prnChiTiet(p, r.list) }, p.name),
+        el('div', { class: 'tpphu' }, ((p.groups || []).join(', ') || t('Chưa phân nhóm')) + ' · ' + (p.model || '—'))),
+      el('div', { class: 'tbar' }, el('i', { style: 'width:' + rong + '%' })),
+      el('span', { class: 'mono tpso' }, prnSo(p.kyBan)),
+      el('span', { class: 'mono tppc' }, (tong ? Math.round(p.kyBan / tong * 1000) / 10 : 0) + '%'),
+      topXu(p.xu, bd.mau),
+      el('span', { class: 'mono tpbd', style: 'color:' + bd.mau }, bd.txt));
+  };
+
+  v.append(el('div', { style: 'margin-top:12px' }, card('Số bản đã in theo máy',
+    (TOP.hang ? TOP.hang + ' · ' : '') + (TOP.nhom ? TOP.nhom + ' · ' : '') + r.from + ' → ' + r.to,
+    el('div', {},
+    co.length ? el('div', { style: 'display:flex;flex-direction:column;gap:10px' },
+      el('div', { class: 'tprow tphead' }, el('span', {}), el('span', {}, 'Máy'), el('span', {}, 'Số bản in ra trong kỳ'),
+        el('span', { class: 'tpso' }, 'Số bản'), el('span', { class: 'tppc' }, '% tổng'), el('span', {}, 'Diễn biến'),
+        el('span', { class: 'tpbd' }, 'So kỳ trước')),
+      ...hien.map(dong),
+      co.length > TOPSO ? el('div', {}, el('button', { class: 'btn', onclick: () => { TOP.het = !TOP.het; render(); } },
+        TOP.het ? t('Rút gọn') : t('Hiện tất cả {0} máy', co.length))) : null)
+      : el('div', { class: 'empty' }, 'Chưa máy nào đo được bộ đếm trong khoảng này — máy tắt suốt, hoặc mới khai.'),
+    el('div', { style: 'margin-top:12px;font-size:12px;color:var(--faint)' },
+      'Số bản in ra trong kỳ là hiệu bộ đếm đầu kỳ và cuối kỳ, không phải bộ đếm từ đầu đời máy. Đường nhỏ là diễn biến trong chính khoảng đang xem; cột cuối so với khoảng dài y hệt ngay trước đó.')))));
+
+  v.append(el('div', { style: 'margin-top:12px' }, card('Chi tiết từng máy', 'bấm tên máy để xem chi tiết và đổi tên',
+    table(['Máy', 'Model', 'IP', { t: 'Số bản', cls: 'r' }, { t: '% tổng', cls: 'r' }, { t: 'TB/ngày', cls: 'r' }, 'Tình trạng'],
+      hien.map(p => el('tr', {},
+        el('td', {}, el('button', { class: 'lnk', onclick: () => prnChiTiet(p, r.list) }, p.name),
+          el('div', { style: 'font-size:11px;color:var(--faint)' }, (p.groups || []).join(', ') || t('Chưa phân nhóm'))),
+        el('td', {}, p.model || '—'),
+        el('td', { class: 'mono' }, p.ip),
+        el('td', { class: 'r mono', style: 'font-weight:600' }, prnSo(p.kyBan)),
+        el('td', { class: 'r mono' }, (tong ? Math.round(p.kyBan / tong * 1000) / 10 : 0) + '%'),
+        el('td', { class: 'r mono' }, prnSo(Math.round(p.kyBan / ngay))),
+        el('td', {}, prnTT(p)))),
+      'Chưa có máy nào'))));
+};
 
 VIEWS.printers = async v => {
   if (!PRN.to) { PRN.ky = 'thang'; [PRN.from, PRN.to] = prnKy('thang'); }

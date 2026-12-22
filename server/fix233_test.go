@@ -1,0 +1,128 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+// 1.1.140: trang "Máy in nhiều nhất" — xếp hạng theo số bản in ra trong kỳ.
+
+func TestPcXuChiaDeuTheoThoiGian(t *testing.T) {
+	s, err := NewServer(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.db.Close()
+	s.st.PCount = map[string][][3]int64{}
+	to := time.Now()
+	from := to.AddDate(0, 0, -7)
+	// Hai mốc ở đầu khoảng, một mốc ở cuối: đường phải dồn về hai đầu, giữa bằng 0.
+	s.st.PCount["m1"] = [][3]int64{
+		{dauNgay(from) + 60, 100, 110},
+		{dauNgay(from) + 120, 110, 115},
+		{to.Unix() - 60, 200, 230},
+	}
+	xu := s.pcXu("m1", from, to, 7)
+	if len(xu) != 7 {
+		t.Fatalf("muốn 7 điểm, có %d", len(xu))
+	}
+	if xu[0] != 15 {
+		t.Errorf("điểm đầu muốn 15, có %d", xu[0])
+	}
+	if xu[6] != 30 {
+		t.Errorf("điểm cuối muốn 30, có %d", xu[6])
+	}
+	var giua int64
+	for _, v := range xu[1:6] {
+		giua += v
+	}
+	if giua != 0 {
+		t.Errorf("khoảng giữa không có mốc nào mà ra %d", giua)
+	}
+	// Không xin thì không tính, khỏi tốn công cho màn danh sách.
+	if _, co := s.printerView(&NetDev{ID: "m1"}, from, to, false)["xu"]; co {
+		t.Error("không xin xu mà vẫn trả xu")
+	}
+}
+
+func TestApiTraXuVaKyTruoc(t *testing.T) {
+	s, err := NewServer(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.db.Close()
+	s.st.PCount = map[string][][3]int64{}
+	s.st.Devices = []*NetDev{{ID: "m1", Name: "Máy in Kho", IP: "172.20.40.17", Kind: "printer", Pr: &PrinterInfo{Model: "Brother HL-L2366DW"}}}
+	now := time.Now()
+	s.st.PCount["m1"] = [][3]int64{
+		{dauNgay(now.AddDate(0, 0, -12)) + 60, 0, 40},   // kỳ trước
+		{dauNgay(now.AddDate(0, 0, -3)) + 60, 100, 160}, // kỳ này
+	}
+	from, to := now.AddDate(0, 0, -9), now
+	w := httptest.NewRecorder()
+	url := "/api/printers?xu=1&from=" + from.Format("2006-01-02") + "&to=" + to.Format("2006-01-02")
+	s.hPrinters(w, httptest.NewRequest("GET", url, nil), &Account{Role: "super"})
+	var r struct {
+		List []map[string]interface{} `json:"list"`
+	}
+	if err = json.Unmarshal(w.Body.Bytes(), &r); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.List) != 1 {
+		t.Fatalf("muốn 1 máy, có %d", len(r.List))
+	}
+	p := r.List[0]
+	if p["kyBan"].(float64) != 60 {
+		t.Errorf("kỳ này muốn 60, có %v", p["kyBan"])
+	}
+	if p["banTruoc"].(float64) != 40 {
+		t.Errorf("kỳ trước muốn 40, có %v", p["banTruoc"])
+	}
+	if xu, ok := p["xu"].([]interface{}); !ok || len(xu) != xuDiem {
+		t.Errorf("thiếu đường diễn biến: %v", p["xu"])
+	}
+}
+
+func TestConsoleCoTrangMayInNhieuNhat(t *testing.T) {
+	b, err := os.ReadFile("web/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	for _, k := range []string{"VIEWS.prntop", "'prntop', 'Máy in nhiều nhất'", "prntop: ['Máy in nhiều nhất'",
+		"topXu", "topBD", "'/api/printers?xu=1", "banTruoc", "p.kyNgay && p.kyBan > 0"} {
+		if !strings.Contains(s, k) {
+			t.Errorf("app.js thiếu %q", k)
+		}
+	}
+	// card() chỉ nhận MỘT thân; tham số thứ tư là góc phải tiêu đề. Thân phải được bọc trong một div.
+	if !strings.Contains(s, "el('div', {},\n    co.length ?") {
+		t.Error("thân card xếp hạng không được bọc, ghi chú sẽ rơi lên tiêu đề")
+	}
+	// Đường diễn biến phải ẩn được ở màn hẹp, nên không được đặt display bằng style inline.
+	if strings.Contains(s, "style: 'display:inline-flex', html: '<svg viewBox=\"0 0 ' + W") {
+		t.Error("topXu còn display inline, màn hẹp không ẩn được")
+	}
+	c, err := os.ReadFile("web/style.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{".tprow{", ".tpno.dau{", ".tbar>i{", ".tpxu{"} {
+		if !strings.Contains(string(c), k) {
+			t.Errorf("style.css thiếu %q", k)
+		}
+	}
+	i, err := os.ReadFile("web/i18n.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"\"Máy in nhiều nhất\":", "\"So kỳ trước\":", "\"TB/ngày\":"} {
+		if n := strings.Count(string(i), k); n != 2 {
+			t.Errorf("i18n.js có %d chỗ %q, muốn 2 (en và zh)", n, k)
+		}
+	}
+}

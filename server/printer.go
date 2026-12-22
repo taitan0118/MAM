@@ -46,6 +46,8 @@ const (
 	// Bộ đếm theo từng việc. Chuẩn SNMP chung chỉ có MỘT con số tổng, không nói bản nào là in, bản nào
 	// là photo. Ricoh phơi ra một bảng riêng có TÊN bằng chữ nên đọc được chắc chắn; mấy hãng khác chỉ
 	// có số không có tên, đoán bừa thì ra số sai, thà không hiện.
+	xuDiem = 7 // số điểm của đường diễn biến nhỏ cạnh mỗi máy
+
 	rootRicohTen = "1.3.6.1.4.1.367.3.2.1.2.19.5.1.5" // tên bộ đếm, ví dụ "Counter:Copy:Total"
 	rootRicohSo  = "1.3.6.1.4.1.367.3.2.1.2.19.5.1.9" // số của bộ đếm cùng hàng
 
@@ -291,6 +293,29 @@ func (s *Server) pcDaIn(id string, from, to time.Time) (ban int64, ngay int) {
 	return
 }
 
+// pcXu: số bản chia thành n đoạn đều nhau trong khoảng, để Console vẽ đường diễn biến nhỏ cạnh mỗi
+// máy. Chia đều theo thời gian chứ không theo ngày/tuần/tháng: đường này chỉ cần cho thấy máy đang
+// in nhiều lên hay ít đi, không ai đọc giá trị từng điểm.
+func (s *Server) pcXu(id string, from, to time.Time, n int) []int64 {
+	out := make([]int64, n)
+	f, tt := dauNgay(from), to.Unix()
+	if n <= 0 || tt <= f {
+		return out
+	}
+	buoc := float64(tt-f) / float64(n)
+	for _, m := range s.st.PCount[id] {
+		if m[0] < f || m[0] >= tt {
+			continue
+		}
+		i := int(float64(m[0]-f) / buoc)
+		if i >= n {
+			i = n - 1
+		}
+		out[i] += m[2] - m[1]
+	}
+	return out
+}
+
 // pcTheoNgay: số bản in từng ngày trong khoảng, để Console vẽ cột. Ngày không đo được KHÔNG có mặt
 // trong kết quả, Console nhờ đó phân biệt "máy tắt" với "bật mà không in".
 // dauKy: mốc đầu kỳ chứa ngày t, theo cách gộp. Tuần tính từ thứ Hai.
@@ -363,10 +388,18 @@ func coNhom(d *NetDev, nhom string) bool {
 }
 
 // printerView: một máy in cho Console. Gọi khi đang giữ s.mu.
-func (s *Server) printerView(d *NetDev, from, to time.Time) map[string]interface{} {
+func (s *Server) printerView(d *NetDev, from, to time.Time, xu bool) map[string]interface{} {
 	v := s.devView(d)
 	ban, ngay := s.pcDaIn(d.ID, from, to)
 	v["kyBan"], v["kyNgay"] = ban, ngay
+	// Chỉ trang xếp hạng mới cần đường diễn biến và số của kỳ trước; màn danh sách gọi suốt nên đừng
+	// bắt nó tính thừa cho 37 máy mỗi lần.
+	if xu {
+		v["xu"] = s.pcXu(d.ID, from, to, xuDiem)
+		// Kỳ trước = khoảng dài y hệt nằm ngay trước, để so "tháng này với tháng trước" cho công bằng.
+		truoc, _ := s.pcDaIn(d.ID, from.Add(-to.Sub(from)), from)
+		v["banTruoc"] = truoc
+	}
 	hn := time.Now()
 	hnBan, hnNgay := s.pcDaIn(d.ID, hn, hn.AddDate(0, 0, 1))
 	v["homNayBan"], v["homNayDo"] = hnBan, hnNgay > 0
@@ -425,6 +458,7 @@ func (s *Server) hPrinters(w http.ResponseWriter, r *http.Request, me *Account) 
 	// Biểu đồ tính theo bộ phận đang lọc. Danh sách máy vẫn trả đủ để Console dựng ô chọn bộ phận.
 	nhom := strings.TrimSpace(q.Get("group"))
 	hang := strings.TrimSpace(q.Get("hang"))
+	xu := q.Get("xu") == "1" // trang xếp hạng xin thêm đường diễn biến và số kỳ trước
 	chon := map[string]bool{}
 	for _, id := range strings.Split(q.Get("ids"), ",") {
 		if id = strings.TrimSpace(id); id != "" {
@@ -440,7 +474,7 @@ func (s *Server) hPrinters(w http.ResponseWriter, r *http.Request, me *Account) 
 		if d.Kind != "printer" {
 			continue
 		}
-		ds = append(ds, s.printerView(d, from, to))
+		ds = append(ds, s.printerView(d, from, to, xu))
 		if (len(chon) == 0 || chon[d.ID]) && (nhom == "" || coNhom(d, nhom)) && (hang == "" || hangMay(d) == hang) {
 			ids = append(ids, d.ID)
 		}

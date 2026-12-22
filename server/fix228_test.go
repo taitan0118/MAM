@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"time"
 	"testing"
+	"time"
 )
 
 // Ảnh máy in lưu theo MODEL, không theo từng máy: hai máy cùng model phải ra cùng một mã ảnh, kẻo
@@ -84,13 +84,13 @@ func TestConBanKhongBanKhacVoiKhongBao(t *testing.T) {
 			{Name: "Drum Unit", Percent: 0, ConBan: 0, Note: "0/12000"},
 		},
 	}}
-	v := s.printerView(d, time.Now().AddDate(0, 0, -7), time.Now())
+	v := s.printerView(d, time.Now().AddDate(0, 0, -7), time.Now(), false)
 	if got, ok := v["conBan"]; !ok || got != 0 {
 		t.Errorf("trống hết sạch phải cho conBan = 0, nhận %v (có: %v)", got, ok)
 	}
 	// máy chỉ báo phần trăm (HP, Ricoh) thì vẫn không có số bản, đừng bịa ra 0
 	d.Pr.Supplies = []PrinterSupply{{Name: "Toner", Percent: 100, ConBan: -1}}
-	if _, ok := s.printerView(d, time.Now().AddDate(0, 0, -7), time.Now())["conBan"]; ok {
+	if _, ok := s.printerView(d, time.Now().AddDate(0, 0, -7), time.Now(), false)["conBan"]; ok {
 		t.Error("máy chỉ báo phần trăm mà lại có conBan")
 	}
 	// Console phải so sánh với 0 chứ không dùng giá trị thật/giả, không thì 0 bản lại ra dấu gạch
