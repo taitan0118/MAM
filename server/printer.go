@@ -487,11 +487,27 @@ func (s *Server) hPrinters(w http.ResponseWriter, r *http.Request, me *Account) 
 		}
 	}
 	jok(w, map[string]interface{}{
-		"list": ds,
-		"cot":  s.pcTheoKy(ids, from, to, gop),
-		"from": from.Format("2006-01-02"),
-		"to":   to.AddDate(0, 0, -1).Format("2006-01-02"),
+		"list":   ds,
+		"cot":    s.pcTheoKy(ids, from, to, gop),
+		"from":   from.Format("2006-01-02"),
+		"to":     to.AddDate(0, 0, -1).Format("2006-01-02"),
+		"tuNgay": s.pcMocDau(),
 	})
+}
+
+// pcMocDau: ngày sớm nhất có mốc bộ đếm. Console cần nó để nói thẳng "trước ngày này không có số"
+// thay vì hiện 0 — xem một tháng trước lúc khai máy in mà thấy 0 thì ai cũng tưởng là lỗi.
+func (s *Server) pcMocDau() string {
+	var som int64
+	for _, ms := range s.st.PCount {
+		if len(ms) > 0 && (som == 0 || ms[0][0] < som) {
+			som = ms[0][0]
+		}
+	}
+	if som == 0 {
+		return ""
+	}
+	return time.Unix(som, 0).Format("2006-01-02")
 }
 
 // hangMay: hãng của máy in — từ đầu tiên trong model, hệt cách Console gom ô chọn hãng. Hai nơi phải

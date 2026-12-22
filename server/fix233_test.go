@@ -93,15 +93,18 @@ func TestConsoleCoTrangMayInNhieuNhat(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(b)
-	for _, k := range []string{"VIEWS.prntop", "'prntop', 'Máy in nhiều nhất'", "prntop: ['Máy in nhiều nhất'",
-		"topXu", "topBD", "'/api/printers?xu=1", "banTruoc", "p.kyNgay && p.kyBan > 0"} {
+	// Xếp hạng nằm ngay trong trang Máy in & máy photo, không còn mục menu riêng.
+	for _, k := range []string{"function prnXepHang", "prnXepHang(hien, r)", "topXu", "topBD",
+		"'/api/printers?xu=1", "banTruoc", "p.kyNgay && p.kyBan > 0", "r.tuNgay && r.tuNgay > PRN.from"} {
 		if !strings.Contains(s, k) {
 			t.Errorf("app.js thiếu %q", k)
 		}
 	}
-	// card() chỉ nhận MỘT thân; tham số thứ tư là góc phải tiêu đề. Thân phải được bọc trong một div.
-	if !strings.Contains(s, "el('div', {},\n    co.length ?") {
-		t.Error("thân card xếp hạng không được bọc, ghi chú sẽ rơi lên tiêu đề")
+	// Đã bỏ: mục menu riêng, và thẻ "In qua máy tính" đại ca không dùng.
+	for _, k := range []string{"VIEWS.prntop", "'prntop',", "In qua máy tính", "/api/printers/qua"} {
+		if strings.Contains(s, k) {
+			t.Errorf("app.js còn %q, lẽ ra đã bỏ", k)
+		}
 	}
 	// Đường diễn biến phải ẩn được ở màn hẹp, nên không được đặt display bằng style inline.
 	if strings.Contains(s, "style: 'display:inline-flex', html: '<svg viewBox=\"0 0 ' + W") {
@@ -124,5 +127,23 @@ func TestConsoleCoTrangMayInNhieuNhat(t *testing.T) {
 		if n := strings.Count(string(i), k); n != 2 {
 			t.Errorf("i18n.js có %d chỗ %q, muốn 2 (en và zh)", n, k)
 		}
+	}
+}
+
+func TestApiNoiMocDoSomNhat(t *testing.T) {
+	s, err := NewServer(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.db.Close()
+	if got := s.pcMocDau(); got != "" {
+		t.Errorf("chưa đo máy nào mà ra %q", got)
+	}
+	s.st.PCount = map[string][][3]int64{
+		"a": {{dauNgay(time.Date(2026, 12, 19, 9, 0, 0, 0, time.Local)), 0, 10}},
+		"b": {{dauNgay(time.Date(2026, 12, 21, 9, 0, 0, 0, time.Local)), 0, 10}},
+	}
+	if got := s.pcMocDau(); got != "2026-12-19" {
+		t.Errorf("mốc sớm nhất muốn 2026-12-19, có %q", got)
 	}
 }
