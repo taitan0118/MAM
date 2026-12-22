@@ -82,7 +82,7 @@ func (s *Server) prFindOnce() {
 				// Hỏi thẳng SNMP: chỉ máy in mới trả lời đúng nhánh máy in, nên không cần dò cổng
 				// trước và cũng không nhầm với máy tính hay camera.
 				pr, err := readPrinter(ip, "public", prFindWait)
-				if err != nil || pr == nil || pr.Model == "" {
+				if err != nil || pr == nil || !laMayInThat(pr) {
 					return
 				}
 				mu.Lock()
@@ -125,6 +125,31 @@ func (s *Server) prFindOnce() {
 	log.Printf(T("Tự tìm thấy máy in mới: %s"), strings.Join(ten, ", "))
 	s.cond(srvM, "printer-moi", "warn", true, T("Tự tìm thấy máy in mới: ")+strings.Join(ten, ", "))
 	go s.checkDevices(context.Background(), nil)
+}
+
+// laMayInThat: có model thôi là CHƯA ĐỦ. readPrinter lấy model từ sysDescr khi máy không trả nhánh
+// máy in, mà switch, router, máy chủ nào cũng trả sysDescr — lượt tự dò đầu tiên vì vậy lôi về 18
+// cái switch Huawei ở các địa chỉ .254. Máy in thật luôn có ít nhất một trong hai: bộ đếm bản in,
+// hoặc danh sách mực/trống. Máy in nhãn (SATO) không báo mực nhưng có bộ đếm nên vẫn lọt qua.
+func laMayInThat(pr *PrinterInfo) bool {
+	return pr.Model != "" && (pr.Counter >= 0 || len(pr.Supplies) > 0)
+}
+
+// donMayInGiaDo: xoá những thiết bị mà lượt tự dò của 1.1.145 thêm nhầm — đọc được SNMP nhưng
+// không có gì của máy in. Chỉ đụng thiết bị còn tên mặc định: ai đã đặt tên cho nó thì đó là
+// thiết bị người ta cố ý khai, không phải rác máy tự thêm.
+func (s *Server) donMayInGiaDo() []string {
+	var bo []string
+	var giu []*NetDev
+	for _, d := range s.st.Devices {
+		if d.Kind == "printer" && d.Pr != nil && !laMayInThat(d.Pr) && d.Name == "Máy in & máy photo "+d.IP {
+			bo = append(bo, d.IP)
+			continue
+		}
+		giu = append(giu, d)
+	}
+	s.st.Devices = giu
+	return bo
 }
 
 // chỉ để gói net không bị bỏ khi sửa sau này
