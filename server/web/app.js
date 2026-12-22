@@ -2097,15 +2097,21 @@ const fmtVN = s => s ? s.split('-').reverse().join('/') : '';
 function rangePicker(from, to, apply, opts) {
   opts = opts || {};
   const today = isoL(new Date()), ago = n => isoL(new Date(Date.now() - n * 864e5));
-  const presets = [['Hôm nay', today, today], ['Hôm qua', ago(1), ago(1)], ['7 ngày qua', ago(6), today], ['30 ngày qua', ago(29), today], ['Tháng này', today.slice(0, 8) + '01', today]];
+  const n0 = new Date(), dauThg = k => isoL(new Date(n0.getFullYear(), n0.getMonth() + k, 1)), cuoiThg = k => isoL(new Date(n0.getFullYear(), n0.getMonth() + k + 1, 0));
+  const presets = [['Hôm nay', today, today], ['Hôm qua', ago(1), ago(1)], ['7 ngày qua', ago(6), today], ['30 ngày qua', ago(29), today],
+    ['Tháng này', dauThg(0), today], ['Tháng trước', dauThg(-1), cuoiThg(-1)]];
   let s = from || today, e = to || s, picking = false, pop = null;
   let vm = pdate(e); vm.setDate(1);
   const btn = el('button', { class: 'input rp-btn', type: 'button', onclick: () => pop ? close() : open() }, from ? fmtVN(from) + ' → ' + fmtVN(to) : to ? t('Đến hết {0}', fmtVN(to)) : 'Chọn khoảng ngày');
   const wrap = el('div', { class: 'rp' }, btn);
   const out = ev => { if (!wrap.contains(ev.target)) close(); }, key = ev => { if (ev.key === 'Escape') close(); };
   function close() { if (pop) { pop.remove(); pop = null; document.removeEventListener('mousedown', out, true); document.removeEventListener('keydown', key, true); } }
-  function open() { pop = el('div', { class: 'rp-pop' }); wrap.append(pop); document.addEventListener('mousedown', out, true); document.addEventListener('keydown', key, true); draw(); const r = pop.getBoundingClientRect(), over = r.right - (innerWidth - 12); if (over > 0) pop.style.left = Math.max(-over, 12 - r.left) + 'px'; }
-  const nav = (d, label, path) => el('button', { class: 'rp-nav', type: 'button', 'aria-label': label, html: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>', onclick: () => { vm.setMonth(vm.getMonth() + d); draw(); } });
+  function open() {
+    // Mỗi lần mở phải quay về đúng khoảng đang áp dụng: lần trước có thể đã bấm dở một ngày rồi bỏ
+    // ngang, để nguyên thì lịch hiện một khoảng khác hẳn chữ ghi trên nút.
+    s = from || today; e = to || s; picking = false; vm = pdate(e); vm.setDate(1);
+    pop = el('div', { class: 'rp-pop' }); wrap.append(pop); document.addEventListener('mousedown', out, true); document.addEventListener('keydown', key, true); draw(); const r = pop.getBoundingClientRect(), over = r.right - (innerWidth - 12); if (over > 0) pop.style.left = Math.max(-over, 12 - r.left) + 'px'; }
+  const nav = (d, label, path, tat) => el('button', { class: 'rp-nav', type: 'button', disabled: tat, 'aria-label': label, html: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>', onclick: () => { vm.setMonth(vm.getMonth() + d); draw(); } });
   function draw() {
     const y = vm.getFullYear(), m = vm.getMonth(), off = (new Date(y, m, 1).getDay() + 6) % 7, n = Math.ceil((off + new Date(y, m + 1, 0).getDate()) / 7) * 7;
     const cells = [];
@@ -2119,7 +2125,7 @@ function rangePicker(from, to, apply, opts) {
       el('div', { class: 'rp-main' },
         el('div', { class: 'rp-side' }, ...presets.filter(p => !opts.max || p[1] <= opts.max).map(([l, f, tt]) => el('button', { type: 'button', class: s === f && e === tt ? 'on' : '', onclick: () => { s = f; e = tt; picking = false; vm = pdate(tt); vm.setDate(1); draw(); } }, l))),
         el('div', { class: 'rp-cal' },
-          el('div', { class: 'rp-head' }, nav(-1, 'Tháng trước', 'M15 5l-7 7 7 7'), el('b', null, t('Tháng {0}, {1}', m + 1, y)), nav(1, 'Tháng sau', 'M9 5l7 7-7 7')),
+          el('div', { class: 'rp-head' }, nav(-1, 'Tháng trước', 'M15 5l-7 7 7 7'), el('b', null, t('Tháng {0}, {1}', m + 1, y)), nav(1, 'Tháng sau', 'M9 5l7 7-7 7', !!opts.max && isoL(new Date(y, m + 1, 1)) > opts.max)),
           el('div', { class: 'rp-wd' }, ...['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((w, i) => el('span', { class: i > 4 ? 'we' : '' }, w))),
           el('div', { class: 'rp-grid' }, ...cells))),
       el('div', { class: 'rp-foot' }, el('div', { class: 'rp-sum' }, el('b', null, fmtVN(s) + ' → ' + fmtVN(e)), ' · ' + t('{0} ngày', days)),
@@ -2424,6 +2430,9 @@ VIEWS.uptime = async v => {
 // Ngày nào máy tắt thì không có mốc: chỗ đó hiện dấu gạch chứ KHÔNG hiện 0 — không đo được và in 0 bản
 // là hai chuyện khác nhau.
 const PRN = { chon: new Set(), ky: '', from: '', to: '', q: '', hang: '', nhom: '', gop: 'ngay', sx: '', nguoc: false };
+// Cho chọn tới hết tháng này chứ không cắt ngang ở hôm nay: chọn "01/12 → 31/12" là chuyện thường,
+// mấy ngày chưa tới thì biểu đồ không có cột, chứ không phải lỗi.
+const prnCuoiThang = () => { const n = new Date(); return prnISO(new Date(n.getFullYear(), n.getMonth() + 1, 0)); };
 const prnISO = d => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 6e4); return z.toISOString().slice(0, 10); };
 const prnKy = k => {
   const n = new Date();
@@ -2694,7 +2703,7 @@ VIEWS.printers = async v => {
   v.append(el('div', { class: 'filters', style: 'margin-top:12px' },
     el('div', { class: 'seg' }, [['ngay', 'Hôm nay'], ['tuan', 'Tuần này'], ['thang', 'Tháng này'], ['nam', 'Năm nay']].map(([k, l]) =>
       el('button', { class: PRN.ky === k ? 'on' : '', onclick: () => { PRN.ky = k; [PRN.from, PRN.to] = prnKy(k); render(); } }, l))),
-    rangePicker(PRN.from, PRN.to, (f, tt) => { PRN.ky = ''; PRN.from = f; PRN.to = tt; render(); }, { max: prnISO(new Date()), clearable: false }),
+    rangePicker(PRN.from, PRN.to, (f, tt) => { PRN.ky = ''; PRN.from = f; PRN.to = tt; render(); }, { max: prnCuoiThang(), clearable: false }),
     el('div', { style: 'flex:1' }),
     isSuper() ? el('button', { class: 'btn primary', title: t('Dò cả mạng công ty tìm máy in, máy photo chưa khai'), onclick: () => devScan(prnNhom(list), true) }, 'Quét tìm máy in') : null,
     canWrite() ? lai : null,
