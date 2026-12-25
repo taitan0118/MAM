@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-const Version = "1.1.147"
+const Version = "1.1.148"
 
 //go:embed web
 var webFS embed.FS
@@ -197,11 +197,6 @@ func main() {
 	if n := s.donMocTreoGia(); n > 0 {
 		s.save()
 		log.Printf(T("Đã dọn %d mốc treo giả trong lịch sử thiết bị"), n)
-	}
-	// 1.1.145 tự dò máy in nhưng nhận nhầm switch là máy in; dọn chúng đi
-	if bo := s.donMayInGiaDo(); len(bo) > 0 {
-		s.save()
-		log.Printf(T("Đã dọn %d thiết bị không phải máy in do bản 1.1.145 tự thêm: %s"), len(bo), strings.Join(bo, ", "))
 	}
 	// đính chính cảnh báo "không ra hình" do lỗi kết luận của bản cũ — một lần duy nhất
 	nHinh := s.donCanhBaoHinhGia()

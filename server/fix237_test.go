@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"os"
+	"strings"
+	"testing"
+)
 
 // 1.1.146: lượt tự dò của 1.1.145 nhận nhầm switch Huawei là máy in.
 
@@ -57,5 +61,17 @@ func TestDonMayInGiaDo(t *testing.T) {
 		if !con[id] {
 			t.Errorf("xoá nhầm thiết bị %q", id)
 		}
+	}
+}
+
+// Pr không lưu xuống đĩa (json:"-"): gọi dọn lúc khởi động thì Pr còn nil, không bắt được switch nào.
+func TestDonMayInGiaDoChayTrongVongDo(t *testing.T) {
+	m, _ := os.ReadFile("main.go")
+	p, _ := os.ReadFile("prfind.go")
+	if strings.Contains(string(m), "donMayInGiaDo()") {
+		t.Fatal("main.go còn gọi donMayInGiaDo lúc khởi động: Pr còn nil nên không dọn được gì")
+	}
+	if !strings.Contains(string(p), "s.donMayInGiaDo()") {
+		t.Fatal("prFindLoop phải gọi donMayInGiaDo sau lượt đọc máy in")
 	}
 }

@@ -26,6 +26,13 @@ func (s *Server) prFindLoop() {
 	defer banPanic("prFindLoop")
 	time.Sleep(prFindDau)
 	for {
+		// Dọn ở đây chứ không lúc khởi động: Pr không lưu xuống đĩa, phải đợi lượt đọc máy in đầu tiên.
+		s.mu.Lock()
+		if bo := s.donMayInGiaDo(); len(bo) > 0 {
+			s.save()
+			log.Printf(T("Đã dọn %d thiết bị không phải máy in do bản 1.1.145 tự thêm: %s"), len(bo), strings.Join(bo, ", "))
+		}
+		s.mu.Unlock()
 		s.prFindOnce()
 		time.Sleep(prFindEvery)
 	}
