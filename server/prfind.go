@@ -16,7 +16,7 @@ import (
 // Chỉ dò dải đã có máy in chứ không dò cả công ty: dải nào có một máy in thì gần như chắc có máy
 // khác, còn quét toàn mạng là việc của nút quét, có người ngồi xem kết quả rồi mới thêm.
 const (
-	prFindEvery = 6 * time.Hour   // giữa hai lượt tự dò
+	prFindEvery = 5 * time.Minute // giữa hai lượt tự dò: máy in mới cắm vào là vài phút sau có mặt
 	prFindDau   = 3 * time.Minute // lượt đầu sau khi server lên, chờ cho agent báo về xong đã
 	prFindWait  = 1200 * time.Millisecond
 	prFindSong  = 64 // số địa chỉ hỏi cùng lúc

@@ -25,7 +25,8 @@ func TestPcXuTheoNgayDoDuoc(t *testing.T) {
 		{dauNgay(from) - 3600, 50, 90},
 		{dauNgay(from) + 60, 100, 110},
 		{dauNgay(from.AddDate(0, 0, 2)) + 60, 110, 115},
-		{to.Unix() - 60, 200, 230},
+		{dauNgay(from.AddDate(0, 0, 4)) + 60, 200, 230},
+		{to.Unix() - 60, 230, 231}, // hôm nay: ngày chưa hết, không được lên đường
 	}
 	xu := s.pcXu("m1", from, to, xuDiem)
 	if len(xu) != 3 {

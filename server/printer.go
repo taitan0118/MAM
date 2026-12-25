@@ -305,7 +305,12 @@ func (s *Server) pcDaIn(id string, from, to time.Time) (ban int64, ngay int) {
 // mà đang xem cả tháng thì phần lớn đoạn rỗng, đường vẽ ra thành một cái gai không nói lên gì.
 // Ngày máy tắt không có mốc nên không có điểm — đúng ý, đừng chèn số 0 vào.
 func (s *Server) pcXu(id string, from, to time.Time, n int) []int64 {
+	// Bỏ hôm nay: ngày chưa hết mới in được một ít, để vào là đường nào cũng cắm xuống ở cuối —
+	// máy đang tăng gấp năm lần vẫn vẽ ra như đang tụt.
 	f, tt := dauNgay(from), to.Unix()
+	if hn := dauNgay(time.Now()); tt > hn {
+		tt = hn
+	}
 	var out []int64
 	if n <= 0 {
 		return out
