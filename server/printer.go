@@ -46,7 +46,8 @@ const (
 	// Bộ đếm theo từng việc. Chuẩn SNMP chung chỉ có MỘT con số tổng, không nói bản nào là in, bản nào
 	// là photo. Ricoh phơi ra một bảng riêng có TÊN bằng chữ nên đọc được chắc chắn; mấy hãng khác chỉ
 	// có số không có tên, đoán bừa thì ra số sai, thà không hiện.
-	xuDiem = 12 // nhiều nhất bấy nhiêu ngày trên đường diễn biến nhỏ cạnh mỗi máy
+	// shortcut: xem cả năm thì đường chỉ còn 62 ngày cuối, cần thì gộp theo tuần.
+	xuDiem = 62 // nhiều nhất bấy nhiêu ngày trên đường diễn biến nhỏ cạnh mỗi máy (đủ tháng này + tháng trước)
 
 	rootRicohTen = "1.3.6.1.4.1.367.3.2.1.2.19.5.1.5" // tên bộ đếm, ví dụ "Counter:Copy:Total"
 	rootRicohSo  = "1.3.6.1.4.1.367.3.2.1.2.19.5.1.9" // số của bộ đếm cùng hàng
@@ -315,8 +316,22 @@ func (s *Server) pcXu(id string, from, to time.Time, n int) []int64 {
 	if n <= 0 {
 		return out
 	}
+	// Ngày mà không máy in nào có mốc = server tắt. Ngày ngay trước bị cụt (đo được nửa buổi), ngày
+	// ngay sau ôm luôn số của quãng tắt: cả hai đều nói sai, bỏ khỏi đường.
+	co := map[int64]bool{}
+	for _, ms := range s.st.PCount {
+		for _, m := range ms {
+			co[dauNgay(time.Unix(m[0], 0))] = true
+		}
+	}
+	hn := dauNgay(time.Now())
 	for _, m := range s.st.PCount[id] {
 		if m[0] < f || m[0] >= tt {
+			continue
+		}
+		ng := time.Unix(m[0], 0)
+		sau, truoc := dauNgay(ng.AddDate(0, 0, 1)), dauNgay(ng.AddDate(0, 0, -1))
+		if (sau < hn && !co[sau]) || !co[truoc] {
 			continue
 		}
 		out = append(out, m[2]-m[1])
@@ -406,7 +421,8 @@ func (s *Server) printerView(d *NetDev, from, to time.Time, xu bool) map[string]
 	// Chỉ trang xếp hạng mới cần đường diễn biến và số của kỳ trước; màn danh sách gọi suốt nên đừng
 	// bắt nó tính thừa cho 37 máy mỗi lần.
 	if xu {
-		v["xu"] = s.pcXu(d.ID, from, to, xuDiem)
+		// Đường vẽ cả kỳ trước lẫn kỳ này, để nhìn đường là khớp với con số "so kỳ trước" bên cạnh.
+		v["xu"] = s.pcXu(d.ID, from.Add(-to.Sub(from)), to, xuDiem)
 		// Kỳ trước = khoảng dài y hệt nằm ngay trước, để so "tháng này với tháng trước" cho công bằng.
 		truoc, _ := s.pcDaIn(d.ID, from.Add(-to.Sub(from)), from)
 		v["banTruoc"] = truoc
@@ -461,6 +477,9 @@ func (s *Server) printerView(d *NetDev, from, to time.Time, xu bool) map[string]
 		// Chưa hỏi được SNMP: nói rõ là CHƯA ĐỌC ĐƯỢC chứ không phải bộ đếm bằng 0.
 		v["counter"] = int64(-1)
 		v["prLoi"] = d.PrLoi
+		if mid := prModelID(d.Model); mid != "" {
+			v["model"], v["mid"], v["mav"] = d.Model, mid, avatarVer("p", mid)
+		}
 	}
 	return v
 }

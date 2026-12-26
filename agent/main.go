@@ -23,7 +23,7 @@ import (
 	"time"
 )
 
-const Version = "1.1.148"
+const Version = "1.1.149"
 
 //go:embed lib.ps1
 var libPS string

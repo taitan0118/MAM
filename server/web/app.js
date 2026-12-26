@@ -2725,8 +2725,9 @@ const topBD = (ban, truoc) => {
 const topXu = (xu, mau) => {
   const v = (xu || []).map(x => Number(x) || 0);
   if (v.length < 2) return el('span', { class: 'tpxu' }); // một ngày thì không có gì để gọi là diễn biến
-  const lo = Math.min(...v), hi = Math.max(...v), W = 76, H = 22;
-  const y = x => (hi === lo ? H / 2 : H - 2 - (x - lo) / (hi - lo) * (H - 4)).toFixed(1);
+  // Thang từ 0: kéo từ thấp nhất lên cao nhất thì chênh 10% cũng vẽ ra vách dựng đứng.
+  const hi = Math.max(...v), W = 76, H = 22;
+  const y = x => (hi === 0 ? H - 2 : H - 2 - x / hi * (H - 4)).toFixed(1);
   const pts = v.map((x, k) => (k * W / (v.length - 1)).toFixed(1) + ',' + y(x)).join(' ');
   return el('span', { class: 'tpxu', title: t('{0} ngày đo được', v.length),
     html: '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" fill="none">'

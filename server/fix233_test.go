@@ -28,6 +28,10 @@ func TestPcXuTheoNgayDoDuoc(t *testing.T) {
 		{dauNgay(from.AddDate(0, 0, 4)) + 60, 200, 230},
 		{to.Unix() - 60, 230, 231}, // hôm nay: ngày chưa hết, không được lên đường
 	}
+	// Máy khác có mốc mọi ngày: server chạy suốt, mấy ngày trống của m1 là máy tắt chứ không phải server tắt.
+	for k := -1; k <= 7; k++ {
+		s.st.PCount["m2"] = append(s.st.PCount["m2"], [3]int64{dauNgay(from.AddDate(0, 0, k)) + 60, 0, 1})
+	}
 	xu := s.pcXu("m1", from, to, xuDiem)
 	if len(xu) != 3 {
 		t.Fatalf("muốn 3 ngày đo được, có %d: %v", len(xu), xu)
@@ -59,6 +63,9 @@ func TestApiTraXuVaKyTruoc(t *testing.T) {
 		{dauNgay(now.AddDate(0, 0, -3)) + 60, 100, 140}, // kỳ này
 		{dauNgay(now.AddDate(0, 0, -2)) + 60, 140, 160}, // kỳ này, ngày sau
 	}
+	for k := -20; k <= 0; k++ { // máy khác đo được mọi ngày: server chạy suốt
+		s.st.PCount["m2"] = append(s.st.PCount["m2"], [3]int64{dauNgay(now.AddDate(0, 0, k)) + 60, 0, 1})
+	}
 	from, to := now.AddDate(0, 0, -9), now
 	w := httptest.NewRecorder()
 	url := "/api/printers?xu=1&from=" + from.Format("2006-01-02") + "&to=" + to.Format("2006-01-02")
@@ -79,7 +86,7 @@ func TestApiTraXuVaKyTruoc(t *testing.T) {
 	if p["banTruoc"].(float64) != 40 {
 		t.Errorf("kỳ trước muốn 40, có %v", p["banTruoc"])
 	}
-	if xu, ok := p["xu"].([]interface{}); !ok || len(xu) != 2 {
+	if xu, ok := p["xu"].([]interface{}); !ok || len(xu) != 3 { // đường gồm cả kỳ trước
 		t.Errorf("thiếu đường diễn biến: %v", p["xu"])
 	}
 }
@@ -142,5 +149,46 @@ func TestApiNoiMocDoSomNhat(t *testing.T) {
 	}
 	if got := s.pcMocDau(); got != "2026-12-19" {
 		t.Errorf("mốc sớm nhất muốn 2026-12-19, có %q", got)
+	}
+}
+
+// Ngày không máy nào có mốc là server tắt: ngày trước bị cụt, ngày sau ôm số của quãng tắt — cả hai
+// không được lên đường. Thang vẽ của Console bắt đầu từ 0.
+func TestPcXuBoNgaySatQuangServerTat(t *testing.T) {
+	s, err := NewServer(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.db.Close()
+	to := time.Now()
+	from := to.AddDate(0, 0, -6)
+	s.st.PCount = map[string][][3]int64{}
+	for k := -1; k <= 6; k++ {
+		if k == 3 { // ngày thứ ba: server tắt cả ngày
+			continue
+		}
+		s.st.PCount["m1"] = append(s.st.PCount["m1"], [3]int64{dauNgay(from.AddDate(0, 0, k)) + 60, int64(k * 100), int64(k*100 + 10 + k)})
+	}
+	xu := s.pcXu("m1", from, to, xuDiem)
+	// còn ngày 0, 1, 5 (2 cụt, 4 ôm số, 6 là hôm nay)
+	if len(xu) != 3 || xu[0] != 10 || xu[1] != 11 || xu[2] != 15 {
+		t.Fatalf("muốn [10 11 15], có %v", xu)
+	}
+	js, _ := os.ReadFile("web/app.js")
+	if !strings.Contains(string(js), "x / hi * (H - 4)") {
+		t.Error("đường diễn biến phải vẽ thang từ 0")
+	}
+}
+
+func TestNhoModelMayIn(t *testing.T) {
+	s, err := NewServer(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.db.Close()
+	d := &NetDev{ID: "p1", IP: "10.0.0.9", Kind: "printer", Model: "Brother HL-L2360D series"}
+	v := s.printerView(d, time.Now().AddDate(0, 0, -1), time.Now(), false)
+	if v["model"] != d.Model || v["mid"] == nil {
+		t.Fatalf("SNMP chưa trả lời mà mất model/ảnh: %v %v", v["model"], v["mid"])
 	}
 }

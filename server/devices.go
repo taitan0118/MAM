@@ -42,6 +42,8 @@ type NetDev struct {
 	// Máy in: tên cộng đồng SNMP. Để trống = "public" (mặc định của mọi máy in). Không phải mật khẩu
 	// nên API trả ra được; máy nào đổi community thì khai ở đây.
 	Community string `json:"community,omitempty"`
+	// Model lần cuối đọc được: máy tạm không trả lời SNMP vẫn còn tên model và ảnh.
+	Model string `json:"model,omitempty"`
 
 	// Trạng thái lượt kiểm gần nhất: chỉ ở RAM, mất khi khởi động lại server (kiểm lại sau 1 phút).
 	Up      bool      `json:"-"`
@@ -476,6 +478,10 @@ func (s *Server) checkDevices(ctx context.Context, ids map[string]bool) {
 				luu = true
 			}
 			d.Pr = x.Pr
+			if x.Pr.Model != "" && d.Model != x.Pr.Model {
+				d.Model = x.Pr.Model
+				luu = true
+			}
 			// Ghi mốc bộ đếm để tính được "đã in trong ngày"; máy in chỉ cho biết tổng từ đầu đời.
 			if s.pcMark(d.ID, x.Pr.Counter, x.Checked) {
 				luu = true
@@ -676,6 +682,7 @@ func (s *Server) hDevices(w http.ResponseWriter, r *http.Request, me *Account) {
 				if d.IP != in.IP { // IP đổi thì MAC và trạng thái cũ không còn ý nghĩa
 					d.MAC, d.MACNow, d.Up, d.Ports, d.Video, d.Kbps = "", "", false, nil, false, 0
 					d.Checked, d.Since, d.VidAt = time.Time{}, time.Time{}, time.Time{}
+					d.Model, d.Pr = "", nil
 				}
 				d.Name, d.IP, d.Kind, d.Groups, d.Port = in.Name, in.IP, in.Kind, in.Groups, in.Port
 				d.Group = ""
